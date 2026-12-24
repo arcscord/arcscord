@@ -17,6 +17,7 @@ import type {
   UserSelectMenuComponentData,
 } from "discord.js";
 import type { ComponentBuilderLike } from "./component";
+import type { CanonicalOverflowMenuComponentData, OverflowMenuInput } from "./overflow-menu";
 import { ComponentType as DiscordComponentType } from "discord-api-types/v10";
 import { rootContext } from "./validation/context";
 import { decodeActionRow } from "./validation/interactive";
@@ -77,7 +78,8 @@ export type SelectMenuInput
 export type ActionRowComponentInput
   = | MessageActionRowComponentData
     | APIComponentInMessageActionRow
-    | FlexibleButtonData;
+    | FlexibleButtonData
+    | OverflowMenuInput;
 
 /** Tuple enforcing Discord's limit of one to five buttons in an action row. */
 export type ButtonList
@@ -87,8 +89,19 @@ export type ButtonList
     | [DisplayButton, DisplayButton, DisplayButton, DisplayButton]
     | [DisplayButton, DisplayButton, DisplayButton, DisplayButton, DisplayButton];
 
-/** Valid positional arguments for {@link actionRow}: one-to-five buttons or exactly one select menu. */
-export type ActionRowItems = ButtonList | [SelectMenuInput];
+/** A button or overflow menu, which may share an action row. */
+export type ButtonOrOverflowMenu = DisplayButton | OverflowMenuInput;
+
+/** Tuple enforcing Discord's limit of one to five buttons and overflow menus combined. */
+export type ButtonOrOverflowMenuList
+  = | [ButtonOrOverflowMenu]
+    | [ButtonOrOverflowMenu, ButtonOrOverflowMenu]
+    | [ButtonOrOverflowMenu, ButtonOrOverflowMenu, ButtonOrOverflowMenu]
+    | [ButtonOrOverflowMenu, ButtonOrOverflowMenu, ButtonOrOverflowMenu, ButtonOrOverflowMenu]
+    | [ButtonOrOverflowMenu, ButtonOrOverflowMenu, ButtonOrOverflowMenu, ButtonOrOverflowMenu, ButtonOrOverflowMenu];
+
+/** Valid positional arguments for {@link actionRow}: one-to-five buttons/overflow menus or exactly one select menu. */
+export type ActionRowItems = ButtonList | ButtonOrOverflowMenuList | [SelectMenuInput];
 
 /** A resolved action row containing buttons. */
 export type ButtonActionRow = {
@@ -104,8 +117,15 @@ export type SelectMenuActionRow = {
   readonly components: readonly [SelectMenuComponentData];
 };
 
-/** A resolved message action row containing buttons or one select menu. */
-export type MessageActionRow = ButtonActionRow | SelectMenuActionRow;
+/** A resolved action row that may combine buttons and overflow menus. */
+export type OverflowMenuActionRow = {
+  readonly type: ComponentType.ActionRow;
+  readonly id?: number;
+  readonly components: readonly (CanonicalButtonComponentData | CanonicalOverflowMenuComponentData)[];
+};
+
+/** A resolved message action row containing buttons, overflow menus, or one select menu. */
+export type MessageActionRow = ButtonActionRow | OverflowMenuActionRow | SelectMenuActionRow;
 
 /** An existing action row accepted inside a Components V2 message or container. */
 export type MessageActionRowInput
@@ -140,7 +160,17 @@ export function actionRow(...buttons: ButtonList): ButtonActionRow;
  * ```
  */
 export function actionRow(selectMenu: SelectMenuInput): SelectMenuActionRow;
-export function actionRow(...components: ActionRowItems): ButtonActionRow | SelectMenuActionRow {
+/**
+ * Creates an action row combining one to five buttons and overflow menus.
+ *
+ * @param components - Buttons and overflow menus in display order.
+ * @example
+ * ```ts
+ * actionRow(warnButton, overflowMenu({ groups: [{ components: [kickItem, banItem] }] }))
+ * ```
+ */
+export function actionRow(...components: ButtonOrOverflowMenuList): OverflowMenuActionRow;
+export function actionRow(...components: ActionRowItems): MessageActionRow {
   return decodeActionRow({
     type: DiscordComponentType.ActionRow,
     components,

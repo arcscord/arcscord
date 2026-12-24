@@ -35,8 +35,14 @@ import {
   decodeTextDisplay,
   decodeThumbnail,
 } from "./display";
-import { decodeActionRow, decodeButton, decodeSelectMenu } from "./interactive";
-import { decodeContainer, decodeContainerChild, decodeSection } from "./layout";
+import {
+  decodeActionRow,
+  decodeButton,
+  decodeMenuActionItem,
+  decodeOverflowMenu,
+  decodeSelectMenu,
+} from "./interactive";
+import { decodeCollapsible, decodeContainer, decodeContainerChild, decodeSection } from "./layout";
 
 type MessageTraversalState = {
   count: number;
@@ -113,6 +119,12 @@ function decodeMessageComponent(input: unknown, context: ValidationContext): Can
       return decodeFile(record, context);
     case ComponentType.Separator:
       return decodeSeparator(record, context);
+    case ComponentType.OverflowMenu:
+      return decodeOverflowMenu(record, context);
+    case ComponentType.MenuActionItem:
+      return decodeMenuActionItem(record, context);
+    case ComponentType.Collapsible:
+      return decodeCollapsible(record, context);
     case ComponentType.Container:
       return decodeContainer(record, context);
     default:
@@ -170,6 +182,16 @@ function registerUniqueIdentifiers(component: CanonicalMessageComponent, path: s
   }
   if (component.type === ComponentType.Section) {
     registerUniqueIdentifiers(component.accessory, `${path}.accessory`, state);
+  }
+  if (component.type === ComponentType.OverflowMenu) {
+    component.groups.forEach((group, groupIndex) => {
+      group.components.forEach((item, index) => registerUniqueIdentifiers(item, `${path}.groups[${groupIndex}].components[${index}]`, state));
+    });
+  }
+  if (component.type === ComponentType.Collapsible) {
+    component.items.forEach((item, itemIndex) => {
+      item.components.forEach((child, index) => registerUniqueIdentifiers(child, `${path}.items[${itemIndex}].components[${index}]`, state));
+    });
   }
 }
 

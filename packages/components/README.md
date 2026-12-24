@@ -85,9 +85,42 @@ Nested components accept:
 - raw `API*Component` objects from `discord-api-types`;
 - strings wherever a text display is allowed.
 
-Builders and raw API objects are recursively normalized to Discord.js camelCase component data. `actionRow` accepts either one to five buttons or exactly one string, user, role, mentionable, or channel select menu. Existing action rows can also be passed directly to `container` or `v2Message`.
+Builders and raw API objects are recursively normalized to Discord.js camelCase component data. `actionRow` accepts either one to five buttons and overflow menus combined, or exactly one string, user, role, mentionable, or channel select menu. Existing action rows can also be passed directly to `container` or `v2Message`.
 
 `container()` only constructs a new container from options and children. Pass a complete `ContainerBuilder`, Discord.js container datum, or raw `APIContainerComponent` directly to `v2Message()`, or normalize it explicitly with `validateContainer()`.
+
+## Overflow menus and collapsibles
+
+These components require Discord.js 14.29 or newer. `discord-api-types` still marks them as unstable, so their API may change.
+
+```ts
+import { actionRow, collapsible, menuActionItem, overflowMenu, v2Message } from "@arcscord/components";
+
+const payload = v2Message(
+  collapsible({
+    items: [
+      { label: "New content", expanded: true, components: ["Two new heroes."] },
+      { label: "Fixes", description: "3 changes", components: ["- Fixed the speed bug"] },
+    ],
+  }),
+  actionRow(
+    overflowMenu({
+      groups: [
+        {
+          label: "Moderation",
+          components: [
+            menuActionItem({ customId: "kick", label: "Kick" }),
+            menuActionItem({ customId: "ban", label: "Ban", style: "danger" }),
+          ],
+        },
+        { components: [menuActionItem({ style: "link", url: "https://example.com", label: "History" })] },
+      ],
+    }),
+  ),
+);
+```
+
+An overflow menu holds one to eight groups and at most eight items in total. A collapsible holds one to ten items, each with at least one child. Clicking a menu item emits a Discord.js `MenuActionItemInteraction`. Thumbnails also accept a `size`: `"largeResponsive"` (default), `"large"`, `"mediumResponsive"`, `"medium"`, or `"small"`.
 
 ## Runtime validation
 
@@ -119,10 +152,12 @@ catch (error) {
 
 | Parent | Allowed children |
 | --- | --- |
-| `v2Message` | text, action row, container, file, media gallery, section, separator |
-| `container` | text, action row, file, media gallery, section, separator |
+| `v2Message` | text, action row, collapsible, container, file, media gallery, section, separator |
+| `container` | text, action row, collapsible, file, media gallery, section, separator |
 | `section` | one or more text displays followed by one `accessory(...)` |
-| `accessory` | one button or thumbnail |
-| `actionRow` | one to five buttons, or exactly one select menu |
+| `accessory` | one button, overflow menu, or thumbnail |
+| `actionRow` | one to five buttons and overflow menus combined, or exactly one select menu |
+| `overflowMenu` | one to eight groups of menu action items |
+| `collapsible` item | text, action row, file, media gallery, section, separator |
 
 The helpers, validators, return values, and direct validation errors are identical through `@arcscord/components` and `arcscord`. Arcscord only adapts a validation error when it enters the framework execution pipeline or when `normalizeArcscordError` is called explicitly.

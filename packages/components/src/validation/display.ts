@@ -1,3 +1,4 @@
+import type { ThumbnailSize } from "discord-api-types/v10";
 import type {
   FileComponentData,
   MediaGalleryComponentData,
@@ -15,6 +16,7 @@ import type { TextDisplayInput } from "../text";
 import type { ThumbnailInput } from "../thumbnail";
 import type { ValidationContext } from "./context";
 import { ComponentType, SeparatorSpacingSize } from "discord-api-types/v10";
+import { thumbnailSizeAliases } from "./component-kinds";
 import {
   childContext,
   rootContext,
@@ -64,6 +66,15 @@ export function decodeTextDisplay(input: unknown, context: ValidationContext): C
   } satisfies CanonicalTextDisplay;
 }
 
+function decodeThumbnailSize(value: unknown, context: ValidationContext): ThumbnailSize {
+  for (const [alias, size] of Object.entries(thumbnailSizeAliases)) {
+    if (value === alias || value === size) {
+      return size;
+    }
+  }
+  validationFailure(context, "thumbnail-size", `${context.path} must be a supported Discord thumbnail size`, ComponentType.Thumbnail, { actual: value });
+}
+
 export function decodeThumbnail(input: unknown, context: ValidationContext): CanonicalThumbnail {
   const record = serializeInput(input, context);
   assertComponentType(record, ComponentType.Thumbnail, context);
@@ -71,12 +82,14 @@ export function decodeThumbnail(input: unknown, context: ValidationContext): Can
   const media = requiredField(record, "media", context, (value, fieldContext) => decodeMedia(value, fieldContext, [], ComponentType.Thumbnail));
   const description = optionalField(record, "description", context, (value, fieldContext) => decodeNullableString(value, fieldContext, 1, 1024, ComponentType.Thumbnail));
   const spoiler = optionalField(record, "spoiler", context, (value, fieldContext) => decodeBoolean(value, fieldContext, ComponentType.Thumbnail));
+  const size = optionalField(record, "size", context, decodeThumbnailSize);
   return {
     type: ComponentType.Thumbnail,
     media,
     ...(id === undefined ? {} : { id }),
     ...(description === undefined || description === null ? {} : { description }),
     ...(spoiler === undefined ? {} : { spoiler }),
+    ...(size === undefined ? {} : { size }),
   } satisfies CanonicalThumbnail;
 }
 

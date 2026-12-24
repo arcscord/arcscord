@@ -1,5 +1,7 @@
+import type { StringMenuActionItemStyle } from "../overflow-menu";
+import type { StringThumbnailSize } from "../thumbnail";
 import type { UnknownRecord, ValidationContext } from "./context";
-import { ButtonStyle, ComponentType } from "discord-api-types/v10";
+import { ButtonStyle, ComponentType, MenuActionItemStyle, ThumbnailSize } from "discord-api-types/v10";
 import { childContext, componentTypeOf, validationFailure } from "./context";
 
 type ButtonStyleAliases = {
@@ -44,18 +46,34 @@ const validButtonStyles: readonly ValidButtonStyle[] = [
   ButtonStyle.Premium,
 ];
 
+export const menuActionItemStyleAliases: Readonly<Record<StringMenuActionItemStyle, MenuActionItemStyle>> = {
+  default: MenuActionItemStyle.Default,
+  danger: MenuActionItemStyle.Danger,
+  link: MenuActionItemStyle.Link,
+};
+
+export const thumbnailSizeAliases: Readonly<Record<StringThumbnailSize, ThumbnailSize>> = {
+  largeResponsive: ThumbnailSize.LargeResponsive,
+  large: ThumbnailSize.Large,
+  mediumResponsive: ThumbnailSize.MediumResponsive,
+  medium: ThumbnailSize.Medium,
+  small: ThumbnailSize.Small,
+};
+
 export type SelectMenuComponentType = typeof ComponentType.StringSelect
   | typeof ComponentType.UserSelect
   | typeof ComponentType.RoleSelect
   | typeof ComponentType.MentionableSelect
   | typeof ComponentType.ChannelSelect;
 
-type ContainerChildComponentType = typeof ComponentType.ActionRow
+type CollapsibleChildComponentType = typeof ComponentType.ActionRow
   | typeof ComponentType.File
   | typeof ComponentType.MediaGallery
   | typeof ComponentType.Section
   | typeof ComponentType.Separator
   | typeof ComponentType.TextDisplay;
+
+type ContainerChildComponentType = typeof ComponentType.Collapsible | CollapsibleChildComponentType;
 
 type TopLevelComponentType = typeof ComponentType.Container | ContainerChildComponentType;
 
@@ -67,17 +85,22 @@ export const selectMenuComponentTypes: readonly SelectMenuComponentType[] = [
   ComponentType.ChannelSelect,
 ];
 
-export const actionRowComponentTypes: readonly number[] = [ComponentType.Button, ...selectMenuComponentTypes];
+export const actionRowComponentTypes: readonly number[] = [ComponentType.Button, ComponentType.OverflowMenu, ...selectMenuComponentTypes];
 
-export const sectionAccessoryComponentTypes: readonly number[] = [ComponentType.Button, ComponentType.Thumbnail];
+export const sectionAccessoryComponentTypes: readonly number[] = [ComponentType.Button, ComponentType.OverflowMenu, ComponentType.Thumbnail];
 
-export const containerChildComponentTypes: readonly ContainerChildComponentType[] = [
+export const collapsibleChildComponentTypes: readonly CollapsibleChildComponentType[] = [
   ComponentType.ActionRow,
   ComponentType.File,
   ComponentType.MediaGallery,
   ComponentType.Section,
   ComponentType.Separator,
   ComponentType.TextDisplay,
+];
+
+export const containerChildComponentTypes: readonly ContainerChildComponentType[] = [
+  ComponentType.Collapsible,
+  ...collapsibleChildComponentTypes,
 ];
 
 export const topLevelComponentTypes: readonly TopLevelComponentType[] = [
@@ -88,6 +111,8 @@ export const topLevelComponentTypes: readonly TopLevelComponentType[] = [
 export const messageComponentTypes: readonly number[] = [
   ...topLevelComponentTypes,
   ComponentType.Button,
+  ComponentType.OverflowMenu,
+  ComponentType.MenuActionItem,
   ComponentType.Thumbnail,
   ...selectMenuComponentTypes,
 ];
@@ -97,7 +122,7 @@ const knownComponentTypes = new Set<number>(
 );
 const validButtonStyleSet = new Set<number>(validButtonStyles);
 const selectMenuComponentTypeSet = new Set<number>(selectMenuComponentTypes);
-const containerChildComponentTypeSet = new Set<number>(containerChildComponentTypes);
+const collapsibleChildComponentTypeSet = new Set<number>(collapsibleChildComponentTypes);
 
 export function isButtonStyleAlias(value: string): value is keyof typeof buttonStyleAliases {
   return Object.hasOwn(buttonStyleAliases, value);
@@ -111,8 +136,12 @@ export function isSelectMenuType(value: unknown): value is SelectMenuComponentTy
   return typeof value === "number" && selectMenuComponentTypeSet.has(value);
 }
 
+export function isCollapsibleChildType(value: unknown): value is CollapsibleChildComponentType {
+  return typeof value === "number" && collapsibleChildComponentTypeSet.has(value);
+}
+
 export function isContainerChildType(value: unknown): value is ContainerChildComponentType {
-  return typeof value === "number" && containerChildComponentTypeSet.has(value);
+  return value === ComponentType.Collapsible || isCollapsibleChildType(value);
 }
 
 export function isTopLevelComponentType(value: unknown): value is TopLevelComponentType {

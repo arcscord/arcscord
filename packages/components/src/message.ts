@@ -8,6 +8,7 @@ import type {
   TextDisplayComponentData,
 } from "discord.js";
 import type { MessageActionRow } from "./action-row";
+import type { CanonicalCollapsibleComponentData } from "./collapsible";
 import type { CanonicalComponentData } from "./component";
 import type { CanonicalContainerComponentData, ContainerChild, ContainerComponentInput } from "./container";
 import type { CanonicalSectionComponentData } from "./section";
@@ -21,6 +22,7 @@ export type MessageV2Child = ContainerChild | ContainerComponentInput;
 /** Resolved component data emitted by {@link v2Message}. */
 export type MessageV2Component
   = | MessageActionRow
+    | CanonicalCollapsibleComponentData
     | CanonicalContainerComponentData
     | CanonicalComponentData<FileComponentData, ComponentType.File>
     | CanonicalComponentData<MediaGalleryComponentData, ComponentType.MediaGallery>
@@ -76,7 +78,7 @@ function isOptionsObject(value: MessageV2EditOptions | MessageV2MigrationOptions
 /**
  * Creates an edit-compatible Discord Components V2 message payload.
  *
- * @param child - First string, action row, container, file, gallery, section, separator,
+ * @param child - First string, action row, collapsible, container, file, gallery, section, separator,
  * or text display as Discord.js data/builder or raw API data.
  * @param children - Additional supported top-level children.
  * @example

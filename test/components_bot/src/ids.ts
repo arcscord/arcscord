@@ -5,6 +5,11 @@ export const componentIds = {
     secondary: "components:button:secondary",
     success: "components:button:success",
   },
+  menuItems: {
+    danger: "components:menu-item:danger",
+    default: "components:menu-item:default",
+    section: "components:menu-item:section",
+  },
   migration: "components:migration",
   selects: {
     channel: "components:select:channel",

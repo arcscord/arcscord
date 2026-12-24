@@ -9,9 +9,12 @@ export {
 export {
   validateActionRow,
   validateButton,
+  validateMenuActionItem,
+  validateOverflowMenu,
   validateSelectMenu,
 } from "./interactive";
 export {
+  validateCollapsible,
   validateContainer,
   validateSection,
 } from "./layout";

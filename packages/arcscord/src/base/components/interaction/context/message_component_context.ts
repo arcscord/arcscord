@@ -128,10 +128,7 @@ export class MessageComponentContext<
           return {
             ...row.data,
             components: row.components.map((component) => {
-              return {
-                ...component.data,
-                disabled: true,
-              };
+              return this.toDisabledComponent(component);
             }),
           } satisfies APIActionRowComponent<APIComponentInMessageActionRow>;
         });
@@ -149,10 +146,7 @@ export class MessageComponentContext<
             newComponents.push({
               ...row.data,
               components: row.components.map((component) => {
-                return {
-                  ...component.data,
-                  disabled: true,
-                };
+                return this.toDisabledComponent(component);
               }),
             } satisfies APIActionRowComponent<APIComponentInMessageActionRow>);
           }
@@ -175,13 +169,8 @@ export class MessageComponentContext<
               ...row.data,
               components: row.components.map((component) => {
                 return this.componentMatch(component)
-                  ? {
-                      ...component.data,
-                      disabled: true,
-                    }
-                  : {
-                      ...component.data,
-                    };
+                  ? this.toDisabledComponent(component)
+                  : component.toJSON();
               }),
             } satisfies APIActionRowComponent<APIComponentInMessageActionRow>);
           }
@@ -194,9 +183,26 @@ export class MessageComponentContext<
     return this.updateMessage({ components: newComponents }, withoutInteraction);
   }
 
+  private toDisabledComponent(component: MessageActionRowComponent): APIComponentInMessageActionRow {
+    if (component.type !== ComponentType.OverflowMenu) {
+      return { ...component.data, disabled: true };
+    }
+
+    // Overflow menus have no `disabled` field: their items are disabled instead.
+    const menu = component.toJSON();
+    return {
+      ...menu,
+      groups: menu.groups.map(group => ({
+        ...group,
+        components: group.components.map(item => ({ ...item, disabled: true })),
+      })),
+    };
+  }
+
   private componentMatch(component: MessageActionRowComponent): boolean {
     return (
-      component.customId === this.interaction.customId
+      "customId" in component
+      && component.customId === this.interaction.customId
       && component.type === this.interaction.componentType
     );
   }

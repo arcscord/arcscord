@@ -10,9 +10,12 @@ import { fileURLToPath } from "node:url";
 import {
   accessory,
   actionRow,
+  collapsible,
   container,
   file,
   mediaGallery,
+  menuActionItem,
+  overflowMenu,
   section,
   separator,
   text,
@@ -128,6 +131,44 @@ export function interactionsScenario(): MessageV2EditReplyOptions {
         .setCustomId(componentIds.selects.channel)
         .setPlaceholder("Select a text channel")
         .addChannelTypes(ChannelType.GuildText)),
+    ),
+  );
+}
+
+export function menusScenario(): MessageV2EditReplyOptions {
+  return v2Message(
+    "# Overflow menus, collapsibles, and thumbnail sizes",
+    actionRow(
+      testButton("Primary", componentIds.buttons.primary, ButtonStyle.Primary),
+      overflowMenu({
+        groups: [
+          {
+            label: "Actions",
+            components: [
+              menuActionItem({ customId: componentIds.menuItems.default, label: "Default", description: "A standard action", emoji: "✨" }),
+              menuActionItem({ customId: componentIds.menuItems.danger, label: "Danger", style: "danger" }),
+            ],
+          },
+          { components: [menuActionItem({ style: "link", url: "https://arcscord.dev", label: "Link" })] },
+        ],
+      }),
+    ),
+    section(
+      "An overflow menu can also be a section accessory.",
+      accessory(overflowMenu({ groups: [{ components: [{ customId: componentIds.menuItems.section, label: "From a section" }] }] })),
+    ),
+    container(
+      collapsible({
+        items: (["large", "medium", "small"] as const).map((size, index) => ({
+          label: `Thumbnail: ${size}`,
+          description: "Expand to see the thumbnail",
+          expanded: index === 0,
+          components: [section(
+            `Thumbnail with the \`${size}\` size.`,
+            accessory(thumbnail({ media: { url: "https://cdn.discordapp.com/embed/avatars/0.png" }, size })),
+          )],
+        })),
+      }),
     ),
   );
 }

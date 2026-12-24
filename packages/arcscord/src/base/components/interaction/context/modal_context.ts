@@ -15,7 +15,7 @@ import { BaseComponentContext } from "#/base/components/interaction/context/base
 import { InteractionOperationError } from "#/utils";
 
 /** A raw value read from a submitted modal field before it is parsed into a typed value. */
-export type ModalContextValue = string | readonly unknown[] | boolean | null | undefined;
+export type ModalContextValue = string | number | readonly unknown[] | boolean | null | undefined;
 
 /**
  * Options used to build a {@link ModalContext}: the {@link BaseComponentContextOptions}
