@@ -140,7 +140,7 @@ export function isCollapsibleChildType(value: unknown): value is CollapsibleChil
   return typeof value === "number" && collapsibleChildComponentTypeSet.has(value);
 }
 
-export function isContainerChildType(value: unknown): value is ContainerChildComponentType {
+function isContainerChildType(value: unknown): value is ContainerChildComponentType {
   return value === ComponentType.Collapsible || isCollapsibleChildType(value);
 }
 
