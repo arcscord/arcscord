@@ -6,8 +6,12 @@ import type {
   ChannelSelectMenuComponentData,
   EmojiIdentifierResolvable,
   InteractionButtonComponentData,
+  InteractionMenuActionItemComponentData,
   LinkButtonComponentData,
+  LinkMenuActionItemComponentData,
   MentionableSelectMenuComponentData,
+  MenuActionItemComponentData,
+  OverflowMenuGroupData,
   RoleSelectMenuComponentData,
   SelectMenuComponentOptionData,
   StringSelectMenuComponentData,
@@ -22,12 +26,18 @@ import type {
   SelectMenuComponentData,
   SelectMenuInput,
 } from "../action-row";
+import type {
+  CanonicalOverflowMenuComponentData,
+  MenuActionItemInput,
+  OverflowMenuInput,
+} from "../overflow-menu";
 import type { ValidButtonStyle } from "./component-kinds";
 import type { UnknownRecord, ValidationContext } from "./context";
 import {
   ButtonStyle,
   ChannelType,
   ComponentType,
+  MenuActionItemStyle,
   SelectMenuDefaultValueType,
 } from "discord-api-types/v10";
 import { resolvePartialEmoji } from "discord.js";
@@ -37,6 +47,7 @@ import {
   isButtonStyleAlias,
   isSelectMenuType,
   isValidButtonStyle,
+  menuActionItemStyleAliases,
   rejectComponentPlacement,
   rejectUnexpectedComponentType,
   selectMenuComponentTypes,
@@ -79,27 +90,27 @@ function decodeButtonStyle(value: unknown, context: ValidationContext): ValidBut
   return resolved;
 }
 
-function decodeEmoji(value: unknown, context: ValidationContext): APIMessageComponentEmoji {
+function decodeEmoji(value: unknown, context: ValidationContext, componentType: number = ComponentType.Button): APIMessageComponentEmoji {
   if (typeof value === "string") {
     let resolved: ReturnType<typeof resolvePartialEmoji>;
     try {
       resolved = resolvePartialEmoji(value as EmojiIdentifierResolvable);
     }
     catch (cause) {
-      validationFailure(context, "emoji-identity", `${context.path} must be a valid emoji`, ComponentType.Button, {}, cause);
+      validationFailure(context, "emoji-identity", `${context.path} must be a valid emoji`, componentType, {}, cause);
     }
     if (resolved === null) {
-      validationFailure(context, "emoji-identity", `${context.path} must be a valid emoji`, ComponentType.Button);
+      validationFailure(context, "emoji-identity", `${context.path} must be a valid emoji`, componentType);
     }
-    return decodeEmoji(resolved, context);
+    return decodeEmoji(resolved, context, componentType);
   }
 
-  const record = decodeRecord(value, context, ComponentType.Button);
-  const id = optionalField(record, "id", context, (field, fieldContext) => decodeSnowflake(field, fieldContext, ComponentType.Button));
-  const name = optionalField(record, "name", context, (field, fieldContext) => decodeString(field, fieldContext, id === undefined ? 1 : 0, Number.MAX_SAFE_INTEGER, ComponentType.Button));
-  const animated = optionalField(record, "animated", context, (field, fieldContext) => decodeBoolean(field, fieldContext, ComponentType.Button));
+  const record = decodeRecord(value, context, componentType);
+  const id = optionalField(record, "id", context, (field, fieldContext) => decodeSnowflake(field, fieldContext, componentType));
+  const name = optionalField(record, "name", context, (field, fieldContext) => decodeString(field, fieldContext, id === undefined ? 1 : 0, Number.MAX_SAFE_INTEGER, componentType));
+  const animated = optionalField(record, "animated", context, (field, fieldContext) => decodeBoolean(field, fieldContext, componentType));
   if (id === undefined && name === undefined) {
-    validationFailure(context, "emoji-identity", `${context.path} must define an id or name`, ComponentType.Button);
+    validationFailure(context, "emoji-identity", `${context.path} must define an id or name`, componentType);
   }
   return {
     ...(id === undefined ? {} : { id }),
@@ -381,13 +392,101 @@ export function decodeSelectMenu(input: unknown, context: ValidationContext): Se
   return decodeSelectRecord(serializeInput(input, context), context);
 }
 
-function decodeActionRowChild(value: unknown, context: ValidationContext): CanonicalButtonComponentData | SelectMenuComponentData {
+function decodeMenuActionItemStyle(value: unknown, context: ValidationContext): MenuActionItemStyle {
+  for (const [alias, style] of Object.entries(menuActionItemStyleAliases)) {
+    if (value === alias || value === style) {
+      return style;
+    }
+  }
+  validationFailure(context, "menu-action-item-style", `${context.path} must be a supported Discord menu action item style`, ComponentType.MenuActionItem, {
+    actual: value,
+  });
+}
+
+export function decodeMenuActionItem(input: unknown, context: ValidationContext): MenuActionItemComponentData {
+  const record = serializeInput(input, context);
+  if (record.type !== undefined) {
+    assertComponentType(record, ComponentType.MenuActionItem, context);
+  }
+  const type = ComponentType.MenuActionItem;
+  const id = decodeComponentId(record, context);
+  const style = optionalField(record, "style", context, decodeMenuActionItemStyle);
+  const label = requiredField(record, "label", context, (value, fieldContext) => decodeString(value, fieldContext, 1, 80, type));
+  const description = optionalField(record, "description", context, (value, fieldContext) => decodeString(value, fieldContext, 1, 100, type));
+  const emoji = optionalField(record, "emoji", context, (value, fieldContext) => decodeEmoji(value, fieldContext, type));
+  const disabled = optionalField(record, "disabled", context, (value, fieldContext) => decodeBoolean(value, fieldContext, type));
+  const customId = optionalAliasedField(record, "customId", "custom_id", context, (value, fieldContext) => decodeString(value, fieldContext, 1, 100, type));
+  const url = optionalField(record, "url", context, (value, fieldContext) => decodeUrl(value, fieldContext, ["http:", "https:", "discord:"], type, 512));
+  const common = {
+    type,
+    label,
+    ...(id === undefined ? {} : { id }),
+    ...(description === undefined ? {} : { description }),
+    ...(emoji === undefined ? {} : { emoji }),
+    ...(disabled === undefined ? {} : { disabled }),
+  } as const;
+
+  if (style === MenuActionItemStyle.Link) {
+    const requiredUrl = url ?? decodeUrl(undefined, childContext(context, "url"), [], type);
+    if (customId !== undefined) {
+      validationFailure(childContext(context, "customId"), "link-menu-action-item-custom-id", `${context.path} link menu action item cannot define customId`, type);
+    }
+    return { ...common, style, url: requiredUrl } satisfies LinkMenuActionItemComponentData;
+  }
+
+  const requiredCustomId = customId ?? decodeString(undefined, childContext(context, "customId"), 1, 100, type);
+  if (url !== undefined) {
+    validationFailure(childContext(context, "url"), "menu-action-item-url", `${context.path}.url is only valid for link menu action items`, type);
+  }
+  return {
+    ...common,
+    customId: requiredCustomId,
+    ...(style === undefined ? {} : { style }),
+  } satisfies InteractionMenuActionItemComponentData;
+}
+
+function decodeOverflowMenuGroup(input: unknown, context: ValidationContext): OverflowMenuGroupData {
+  const record = serializeInput(input, context);
+  const label = optionalField(record, "label", context, (value, fieldContext) => decodeString(value, fieldContext, 1, 80, ComponentType.OverflowMenu));
+  const components = decodeArray(record.components, childContext(context, "components"), 1, 8, "overflow-menu-group-cardinality", ComponentType.OverflowMenu, decodeMenuActionItem);
+  return {
+    components,
+    ...(label === undefined ? {} : { label }),
+  } satisfies OverflowMenuGroupData;
+}
+
+export function decodeOverflowMenu(input: unknown, context: ValidationContext): CanonicalOverflowMenuComponentData {
+  const record = serializeInput(input, context);
+  assertComponentType(record, ComponentType.OverflowMenu, context);
+  const id = decodeComponentId(record, context);
+  const groupsContext = childContext(context, "groups");
+  const groups = decodeArray(record.groups, groupsContext, 1, 8, "overflow-menu-cardinality", ComponentType.OverflowMenu, decodeOverflowMenuGroup);
+  const itemCount = groups.reduce((total, group) => total + group.components.length, 0);
+  if (itemCount > 8) {
+    validationFailure(groupsContext, "overflow-menu-item-count", `${context.path} cannot contain more than 8 menu action items across all groups`, ComponentType.OverflowMenu, {
+      maximum: 8,
+      actual: itemCount,
+    });
+  }
+  return {
+    type: ComponentType.OverflowMenu,
+    groups,
+    ...(id === undefined ? {} : { id }),
+  } satisfies CanonicalOverflowMenuComponentData;
+}
+
+type ActionRowChild = CanonicalButtonComponentData | CanonicalOverflowMenuComponentData | SelectMenuComponentData;
+
+function decodeActionRowChild(value: unknown, context: ValidationContext): ActionRowChild {
   const record = serializeInput(value, context);
   if (record.type === ComponentType.Button || (record.type === undefined && record.style !== undefined)) {
     return decodeButtonRecord(record, context);
   }
   if (isSelectMenuType(record.type)) {
     return decodeSelectRecord(record, context);
+  }
+  if (record.type === ComponentType.OverflowMenu) {
+    return decodeOverflowMenu(record, context);
   }
   rejectComponentPlacement(record, context, actionRowComponentTypes);
 }
@@ -399,17 +498,17 @@ export function decodeActionRow(input: unknown, context: ValidationContext): Mes
   const componentsContext = childContext(context, "components");
   const serializedComponents = decodeArray(record.components, componentsContext, 1, 5, "action-row-cardinality", ComponentType.ActionRow, serializeInput);
   const selectCount = serializedComponents.filter(component => isSelectMenuType(component.type)).length;
-  const buttonCount = serializedComponents.filter(component => component.type === ComponentType.Button || (component.type === undefined && component.style !== undefined)).length;
+  const buttonCount = serializedComponents.filter(component => component.type === ComponentType.Button || component.type === ComponentType.OverflowMenu || (component.type === undefined && component.style !== undefined)).length;
   const hasValidComposition = buttonCount === serializedComponents.length
     || (selectCount === 1 && serializedComponents.length === 1);
   if (!hasValidComposition) {
-    validationFailure(componentsContext, "action-row-composition", `${context.path} must contain one to five buttons or exactly one select menu`, ComponentType.ActionRow);
+    validationFailure(componentsContext, "action-row-composition", `${context.path} must contain one to five buttons or overflow menus, or exactly one select menu`, ComponentType.ActionRow);
   }
   const components = serializedComponents.map((component, index) => decodeActionRowChild(component, childContext(componentsContext, index)));
   const selectMenus = components.filter((component): component is SelectMenuComponentData => isSelectMenuType(component.type));
   if (selectMenus.length > 0) {
     if (components.length !== 1 || selectMenus.length !== 1) {
-      validationFailure(childContext(context, "components"), "action-row-composition", `${context.path} must contain one to five buttons or exactly one select menu`, ComponentType.ActionRow);
+      validationFailure(childContext(context, "components"), "action-row-composition", `${context.path} must contain one to five buttons or overflow menus, or exactly one select menu`, ComponentType.ActionRow);
     }
     const selectMenu = selectMenus[0];
     if (selectMenu === undefined) {
@@ -421,7 +520,7 @@ export function decodeActionRow(input: unknown, context: ValidationContext): Mes
       ...(id === undefined ? {} : { id }),
     };
   }
-  const buttons = components.filter((component): component is CanonicalButtonComponentData => !isSelectMenuType(component.type));
+  const buttons = components.filter((component): component is Exclude<ActionRowChild, SelectMenuComponentData> => !isSelectMenuType(component.type));
   return {
     type: ComponentType.ActionRow,
     components: buttons,
@@ -432,6 +531,16 @@ export function decodeActionRow(input: unknown, context: ValidationContext): Mes
 /** Validates and normalizes a message button. */
 export function validateButton(input: DisplayButton): CanonicalButtonComponentData {
   return decodeButton(input, rootContext("button"));
+}
+
+/** Validates and normalizes a menu action item. */
+export function validateMenuActionItem(input: MenuActionItemInput): MenuActionItemComponentData {
+  return decodeMenuActionItem(input, rootContext("menuActionItem"));
+}
+
+/** Validates and normalizes an overflow menu recursively. */
+export function validateOverflowMenu(input: OverflowMenuInput): CanonicalOverflowMenuComponentData {
+  return decodeOverflowMenu(input, rootContext("overflowMenu"));
 }
 
 /** Validates and normalizes a message select menu. */

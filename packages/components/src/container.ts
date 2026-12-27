@@ -1,30 +1,18 @@
 import type { APIContainerComponent } from "discord-api-types/v10";
+import type { ContainerComponentData } from "discord.js";
 import type {
-  ContainerComponentData,
-  FileComponentData,
-  MediaGalleryComponentData,
-  SeparatorComponentData,
-  TextDisplayComponentData,
-} from "discord.js";
-import type { MessageActionRow, MessageActionRowInput } from "./action-row";
-import type { CanonicalComponentData, ComponentBuilderLike } from "./component";
-import type { FileComponentInput } from "./file";
-import type { MediaGalleryComponentInput } from "./media-gallery";
-import type { CanonicalSectionComponentData, SectionComponentInput } from "./section";
-import type { SeparatorComponentInput } from "./separator";
-import type { TextDisplayInput } from "./text";
+  CanonicalCollapsibleChild,
+  CanonicalCollapsibleComponentData,
+  CollapsibleChild,
+  CollapsibleComponentInput,
+} from "./collapsible";
+import type { ComponentBuilderLike } from "./component";
 import { ComponentType } from "discord-api-types/v10";
 import { isComponentInput, rootContext } from "./validation/context";
 import { decodeContainer } from "./validation/layout";
 
 /** Any valid non-container child accepted by {@link container}. */
-export type ContainerChild
-  = | TextDisplayInput
-    | MessageActionRowInput
-    | FileComponentInput
-    | MediaGalleryComponentInput
-    | SectionComponentInput
-    | SeparatorComponentInput;
+export type ContainerChild = CollapsibleChild | CollapsibleComponentInput;
 
 /** Options for {@link container}; its components are positional children. */
 export type ContainerOptions = Omit<ContainerComponentData, "type" | "components" | "accentColor"> & {
@@ -32,13 +20,7 @@ export type ContainerOptions = Omit<ContainerComponentData, "type" | "components
 };
 
 /** Canonical child stored in a validated container. */
-export type CanonicalContainerChild
-  = | MessageActionRow
-    | CanonicalComponentData<FileComponentData, ComponentType.File>
-    | CanonicalComponentData<MediaGalleryComponentData, ComponentType.MediaGallery>
-    | CanonicalSectionComponentData
-    | CanonicalComponentData<SeparatorComponentData, ComponentType.Separator>
-    | CanonicalComponentData<TextDisplayComponentData, ComponentType.TextDisplay>;
+export type CanonicalContainerChild = CanonicalCollapsibleChild | CanonicalCollapsibleComponentData;
 
 /** Canonical container data returned by validation. */
 export type CanonicalContainerComponentData = {
@@ -67,8 +49,8 @@ function isOptionsObject(value: ContainerOptions | ContainerChild): value is Con
 /**
  * Creates a container from valid Discord Components V2 children.
  *
- * @param child - First string/text display, section, separator, media gallery, file, or
- * message action row. Discord.js data/builders and raw API objects are accepted.
+ * @param child - First string/text display, section, separator, media gallery, file,
+ * collapsible, or message action row. Discord.js data/builders and raw API objects are accepted.
  * @param children - Additional children of the same supported kinds. Containers cannot nest.
  * @example
  * ```ts

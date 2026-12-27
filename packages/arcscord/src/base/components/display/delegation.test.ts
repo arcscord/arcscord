@@ -25,6 +25,10 @@ describe("standalone components delegation", () => {
     expect(display.validateV2Message).toBe(standalone.validateV2Message);
   });
 
+  it("re-exports every standalone runtime export", () => {
+    expect(display).toMatchObject({ ...standalone });
+  });
+
   it("preserves the standalone validation error for direct calls", () => {
     const thrown = captureError(() => display.text(""));
     expect(thrown).toBeInstanceOf(standalone.MessageComponentValidationError);

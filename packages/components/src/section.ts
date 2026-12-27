@@ -2,6 +2,7 @@ import type { APISectionComponent } from "discord-api-types/v10";
 import type { SectionComponentData, TextDisplayComponentData, ThumbnailComponentData } from "discord.js";
 import type { CanonicalButtonComponentData, DisplayButton } from "./action-row";
 import type { CanonicalComponentData, ComponentBuilderLike } from "./component";
+import type { CanonicalOverflowMenuComponentData, OverflowMenuInput } from "./overflow-menu";
 import type { TextDisplayInput } from "./text";
 import type { ThumbnailInput } from "./thumbnail";
 import { ComponentType } from "discord-api-types/v10";
@@ -12,15 +13,21 @@ import { decodeSection, decodeSectionAccessory } from "./validation/layout";
 /** Text accepted by {@link section}, including strings, Discord.js builders/data, and raw API data. */
 export type SectionTextInput = TextDisplayInput;
 
-/** An unwrapped Discord message button or thumbnail accepted by {@link accessory}. */
-export type SectionAccessoryValue = DisplayButton | ThumbnailInput;
+/** An unwrapped Discord message button, overflow menu, or thumbnail accepted by {@link accessory}. */
+export type SectionAccessoryValue = DisplayButton | OverflowMenuInput | ThumbnailInput;
+
+/** Canonical accessory stored in a validated section. */
+export type CanonicalSectionAccessory
+  = | CanonicalButtonComponentData
+    | CanonicalOverflowMenuComponentData
+    | CanonicalComponentData<ThumbnailComponentData, ComponentType.Thumbnail>;
 
 const sectionAccessoryMarker: unique symbol = Symbol("arcscord.sectionAccessory");
 
 /** Branded wrapper produced by {@link accessory}; it can only be used as a section's final child. */
 export type SectionAccessory = {
   readonly [sectionAccessoryMarker]: true;
-  readonly value: CanonicalButtonComponentData | CanonicalComponentData<ThumbnailComponentData, ComponentType.Thumbnail>;
+  readonly value: CanonicalSectionAccessory;
 };
 
 /** A text item or branded accessory accepted by {@link section}. */
@@ -33,7 +40,7 @@ export type SectionOptions = Omit<SectionComponentData, "type" | "components" | 
 export type CanonicalSectionComponentData = Omit<SectionComponentData, "type" | "components" | "accessory"> & {
   readonly type: ComponentType.Section;
   readonly components: readonly CanonicalComponentData<TextDisplayComponentData, ComponentType.TextDisplay>[];
-  readonly accessory: CanonicalButtonComponentData | CanonicalComponentData<ThumbnailComponentData, ComponentType.Thumbnail>;
+  readonly accessory: CanonicalSectionAccessory;
 };
 
 /** Discord.js data/builder, raw API data, or a flexible section definition. */
@@ -57,9 +64,9 @@ function isSectionAccessory(value: unknown): value is SectionAccessory {
 }
 
 /**
- * Marks a button or thumbnail as the required final child of {@link section}.
+ * Marks a button, overflow menu, or thumbnail as the required final child of {@link section}.
  *
- * @param value - Discord.js data/builder or raw API button/thumbnail data. Arcscord's
+ * @param value - Discord.js data/builder or raw API button/overflow menu/thumbnail data. Arcscord's
  * historical string-style button definitions remain supported.
  * @example
  * ```ts
@@ -77,7 +84,7 @@ export function accessory(value: SectionAccessoryValue): SectionAccessory {
  * Creates a section containing one or more text displays and exactly one accessory.
  *
  * @param items - Strings or text display data/builders/raw API objects, followed by
- * exactly one `accessory(buttonOrThumbnail)`.
+ * exactly one `accessory(buttonOverflowMenuOrThumbnail)`.
  * @example
  * ```ts
  * section("## Status", "Operational", accessory(thumbnail({ media: { url: iconUrl } })))

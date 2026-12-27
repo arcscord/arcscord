@@ -159,6 +159,8 @@ const componentsTypedocOptions = {
     "Function",
     "TypeAlias",
   ],
+  // Generic tuple helper behind `OverflowMenuGroupList` and `CollapsibleItemList`.
+  intentionallyNotExported: ["UpTo"],
 };
 
 const webhooksTypedocOptions = {

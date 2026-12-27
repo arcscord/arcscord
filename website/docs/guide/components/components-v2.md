@@ -104,11 +104,12 @@ Non-empty legacy fields are rejected by the runtime validator. Raw REST payloads
 |---|---|
 | `string` / `text()` | Text display block. A plain string is always equivalent to `text()`. |
 | `container()` | Styled group of components |
+| `collapsible()` | Expandable items |
 | `section()` | Text + accessory side by side |
 | `separator()` | Vertical spacing / divider |
 | `mediaGallery()` | Image grid |
 | `file()` | Uploaded file display |
-| `actionRow(button1, button2, ...)` | Row of 1–5 buttons |
+| `actionRow(button1, overflowMenu, ...)` | Row of 1–5 buttons and overflow menus combined |
 | `actionRow(selectMenu)` | Row containing exactly one string, user, role, mentionable, or channel select |
 | Existing `ActionRowData` / `ActionRowBuilder` | A complete Discord.js action row, including rows returned by Arcscord's select helpers |
 
@@ -150,7 +151,7 @@ separator() // default: no divider, small spacing
 
 ## `section(options?, ...content, accessory)`
 
-Places text content on the left and one accessory (a thumbnail or a button) on the right.
+Places text content on the left and one accessory (a thumbnail, a button, or an overflow menu) on the right.
 
 ```ts
 import { section, accessory, thumbnail } from "arcscord";
@@ -185,13 +186,13 @@ Pass one to three text items before the accessory — strings are automatically 
 
 ### Accessory (last argument, required)
 
-Must be `accessory(thumbnail(...))` or `accessory(button(...))`. Only one accessory per section.
+Must be `accessory(thumbnail(...))`, `accessory(button(...))`, or `accessory(overflowMenu(...))`. Only one accessory per section.
 
 ---
 
 ## `accessory(component)`
 
-Wraps a thumbnail or button to mark it as a section accessory.
+Wraps a thumbnail, button, or overflow menu to mark it as a section accessory.
 
 ```ts
 accessory(thumbnail({ media: { url: "..." }, description: "Alt text" }))
@@ -202,6 +203,7 @@ accessory(myButton.build())
 |---|---|
 | `thumbnail(...)` | An image displayed to the right of the section text. |
 | `button(...)` | An interactive button displayed to the right. |
+| `overflowMenu(...)` | A button that opens a menu of actions. |
 
 ---
 
@@ -222,6 +224,7 @@ thumbnail({
 | `media` | `{ url: string }` | Yes | URL of the image. Can be an `attachment://` URL or an external URL. |
 | `description` | `string` | No | Alt text for accessibility. Max 1024 chars. |
 | `spoiler` | `boolean` | No | Blurs the image until clicked. Default: `false`. |
+| `size` | `ThumbnailSize` \| `"largeResponsive"` \| `"large"` \| `"mediumResponsive"` \| `"medium"` \| `"small"` | No | Display size. Responsive sizes shrink on narrow layouts. Default: `"largeResponsive"`. |
 | `id` | `number` | No | Internal component ID. |
 
 ---
@@ -258,7 +261,8 @@ container(
 | `separator()` | Spacing / divider |
 | `mediaGallery()` | Image grid |
 | `file()` | Uploaded file |
-| `actionRow()` | One to five buttons or exactly one select menu |
+| `collapsible()` | Expandable items |
+| `actionRow()` | One to five buttons and overflow menus, or exactly one select menu |
 
 `section()` and `mediaGallery()` cannot be nested inside each other inside a container.
 
@@ -320,7 +324,7 @@ ctx.reply(v2Message(
 
 ## `actionRow(...components)`
 
-Creates a Discord message action row. It accepts either 1–5 **buttons**, or exactly one **select menu**. The select may be a string, user, role, mentionable, or channel select.
+Creates a Discord message action row. It accepts either 1–5 **buttons and overflow menus** combined, or exactly one **select menu**. The select may be a string, user, role, mentionable, or channel select.
 
 ```ts
 import { actionRow } from "arcscord";
@@ -348,14 +352,90 @@ Arcscord's `stringSelectMenu()`, `userSelectMenu()`, and related helpers already
 
 ---
 
+## `overflowMenu(options?, ...groups)`
+
+Displays a button that opens a menu of actions. Place it in an `actionRow()`, alongside buttons if needed, or in a section `accessory()`. It requires Discord.js 14.29 or newer and is still marked as unstable by `discord-api-types`.
+
+```ts
+import { actionRow, menuActionItem, overflowMenu } from "arcscord";
+
+actionRow(
+  warnButton.build(),
+  overflowMenu(
+    {
+      label: "Moderation",
+      components: [
+        menuActionItem({ customId: "kick", label: "Kick" }),
+        menuActionItem({ customId: "ban", label: "Ban", style: "danger" }),
+      ],
+    },
+    { components: [menuActionItem({ style: "link", url: "https://example.com", label: "History" })] },
+  ),
+)
+```
+
+Pass 1 to 8 groups, with at most 8 items across all groups. An internal component ID can come first: `overflowMenu({ id: 10 }, group)`. When groups are built dynamically, pass a single object instead: `overflowMenu({ id: 10, groups })`.
+
+Each group has an optional `label` (1–80 characters) and a `components` array of items. Each `menuActionItem()` accepts:
+
+| Option | Type | Required | Description |
+|---|---|---|---|
+| `label` | `string` | Yes | 1–80 characters. |
+| `customId` | `string` | Unless `link` | 1–100 characters. |
+| `url` | `string` | Only for `link` | Max 512 characters. |
+| `style` | `MenuActionItemStyle` \| `"default"` \| `"danger"` \| `"link"` | No | Default: `"default"`. |
+| `description` | `string` | No | 1–100 characters. |
+| `emoji` | emoji | No | Emoji shown next to the label. |
+| `disabled` | `boolean` | No | Default: `false`. |
+| `id` | `number` | No | Internal component ID. |
+
+The menu and each of its items count toward the 40-component message limit.
+
+:::note
+
+Arcscord component handlers do not route menu item clicks yet. Handle them with a Discord.js `interactionCreate` listener and `interaction.isMenuActionItem()`.
+
+:::
+
+---
+
+## `collapsible(options?, ...items)`
+
+Groups components into items that each user can expand or collapse. No interaction is sent to the bot. It can be placed at the top level or in a container, but not inside another collapsible. It requires Discord.js 14.29 or newer and is still marked as unstable by `discord-api-types`.
+
+```ts
+import { collapsible } from "arcscord";
+
+collapsible(
+  { label: "New content", expanded: true, components: ["Two new heroes."] },
+  { label: "Fixes", description: "3 changes", components: ["- Fixed the speed bug"] },
+)
+```
+
+Pass 1 to 10 items. An internal component ID can come first: `collapsible({ id: 10 }, item)`. When items are built dynamically, pass a single object instead: `collapsible({ id: 10, items })`.
+
+Each item accepts:
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `label` | `string` | Yes | Plain text, 1–100 characters. |
+| `components` | children | Yes | At least one child. Same children as `container()`, except `collapsible()`. |
+| `description` | `string` | No | Plain text, 1–100 characters. |
+| `expanded` | `boolean` | No | Whether the item starts expanded. Default: `false`. |
+
+The collapsible and its children count toward the 40-component message limit; the items themselves do not.
+
+---
+
 ## Nesting rules
 
 | Parent | Allowed children |
 |---|---|
-| `v2Message()` / `container()` | `string` / `text()`, `section()`, `separator()`, `mediaGallery()`, `file()`, and message action rows |
+| `v2Message()` / `container()` | `string` / `text()`, `section()`, `separator()`, `mediaGallery()`, `file()`, `collapsible()`, and message action rows |
 | `section()` | Text strings / `text()` + exactly one `accessory()` |
-| `accessory()` | `thumbnail()` or a single `button()` |
-| `actionRow()` | 1–5 buttons, or exactly one string/user/role/mentionable/channel select |
+| `accessory()` | `thumbnail()`, a single `button()`, or an `overflowMenu()` |
+| `collapsible()` item | Same as `container()`, except `collapsible()` |
+| `actionRow()` | 1–5 buttons and overflow menus combined, or exactly one string/user/role/mentionable/channel select |
 
 ---
 

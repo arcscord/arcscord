@@ -16,6 +16,7 @@ import {
   interactionsScenario,
   layoutScenario,
   mediaScenario,
+  menusScenario,
   migratedScenario,
   migrationStarter,
   validationScenario,
@@ -35,6 +36,7 @@ const command = new SlashCommandBuilder()
   .addSubcommand(subcommand => subcommand.setName("layout").setDescription("Test layout and display helpers"))
   .addSubcommand(subcommand => subcommand.setName("media").setDescription("Test media, thumbnails and files"))
   .addSubcommand(subcommand => subcommand.setName("interactions").setDescription("Test buttons and every select-menu type"))
+  .addSubcommand(subcommand => subcommand.setName("menus").setDescription("Test overflow menus, collapsibles and thumbnail sizes"))
   .addSubcommand(subcommand => subcommand.setName("inputs").setDescription("Test helpers, builders and raw API data"))
   .addSubcommand(subcommand => subcommand.setName("validation").setDescription("Run every public runtime validator"))
   .addSubcommand(subcommand => subcommand.setName("migration").setDescription("Test legacy-to-Components-V2 migration"));
@@ -67,6 +69,9 @@ async function handleCommand(interaction: ChatInputCommandInteraction): Promise<
       return;
     case "interactions":
       await interaction.reply(interactionsScenario());
+      return;
+    case "menus":
+      await interaction.reply(menusScenario());
       return;
     case "inputs":
       await interaction.reply(inputsScenario());
@@ -114,6 +119,14 @@ async function handleInteraction(interaction: Interaction): Promise<void> {
         flags: MessageFlags.Ephemeral,
       });
     }
+    return;
+  }
+
+  if (interaction.isMessageComponent() && interaction.isMenuActionItem()) {
+    await interaction.reply({
+      content: `Menu item routed successfully: \`${interaction.customId}\``,
+      flags: MessageFlags.Ephemeral,
+    });
     return;
   }
 

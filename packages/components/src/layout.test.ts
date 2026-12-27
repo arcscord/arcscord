@@ -1,4 +1,4 @@
-import { ButtonStyle, ComponentType, SeparatorSpacingSize } from "discord-api-types/v10";
+import { ButtonStyle, ComponentType, SeparatorSpacingSize, ThumbnailSize } from "discord-api-types/v10";
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -16,7 +16,7 @@ import { accessory, section } from "./section";
 import { separator } from "./separator";
 import { text } from "./text";
 import { thumbnail } from "./thumbnail";
-import { validateContainer } from "./validation";
+import { validateContainer, validateThumbnail } from "./validation";
 
 describe("layout components", () => {
   it("creates text, thumbnail, and separator data", () => {
@@ -27,6 +27,27 @@ describe("layout components", () => {
       divider: true,
       spacing: SeparatorSpacingSize.Large,
     });
+  });
+
+  it.each([
+    ["largeResponsive", ThumbnailSize.LargeResponsive],
+    ["large", ThumbnailSize.Large],
+    ["mediumResponsive", ThumbnailSize.MediumResponsive],
+    ["medium", ThumbnailSize.Medium],
+    ["small", ThumbnailSize.Small],
+  ] as const)("normalizes the %s thumbnail size", (alias, size) => {
+    const media = { url: "https://example.com/thumb.png" };
+    const expected = { type: ComponentType.Thumbnail, media, size };
+    expect(thumbnail({ media, size: alias })).toEqual(expected);
+    expect(thumbnail({ media, size })).toEqual(expected);
+    expect(validateThumbnail(new ThumbnailBuilder().setURL(media.url).setSize(size))).toEqual(expected);
+  });
+
+  it.each([5, -1, "huge", null])("rejects the invalid thumbnail size %s", (size) => {
+    expect(() => thumbnail({ media: { url: "https://example.com/thumb.png" }, size } as never)).toThrow(expect.objectContaining({
+      rule: "thumbnail-size",
+      path: "thumbnail.size",
+    }));
   });
 
   it("accepts builders in sections without serializing accessories twice", () => {

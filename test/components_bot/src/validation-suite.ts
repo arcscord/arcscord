@@ -1,10 +1,13 @@
 import {
   accessory,
   actionRow,
+  collapsible,
   container,
   file,
   isMessageComponentValidationError,
   mediaGallery,
+  menuActionItem,
+  overflowMenu,
   section,
   separator,
   text,
@@ -12,11 +15,14 @@ import {
   v2Message,
   validateActionRow,
   validateButton,
+  validateCollapsible,
   validateContainer,
   validateFile,
   validateMediaGallery,
   validateMediaGalleryItem,
+  validateMenuActionItem,
   validateMessageComponent,
+  validateOverflowMenu,
   validateSection,
   validateSelectMenu,
   validateSeparator,
@@ -49,6 +55,9 @@ export function runValidationSuite(): string {
   const fileComponent = file({ file: { url: "attachment://validation.txt" } });
   const sectionComponent = section("Validation section", accessory(thumb));
   const containerComponent = container("Validation container", separator(), row);
+  const menuItem = menuActionItem({ customId: "validation-menu-item", label: "Validate" });
+  const menu = overflowMenu({ groups: [{ components: [menuItem] }] });
+  const collapsibleComponent = collapsible({ items: [{ label: "Validation", components: ["Validation collapsible"] }] });
   const message = v2Message(containerComponent);
 
   const checks: readonly ValidationCheck[] = [
@@ -60,8 +69,11 @@ export function runValidationSuite(): string {
     { name: "validateFile", run: () => validateFile(fileComponent) },
     { name: "validateButton", run: () => validateButton(button) },
     { name: "validateSelectMenu", run: () => validateSelectMenu(select) },
+    { name: "validateMenuActionItem", run: () => validateMenuActionItem(menuItem) },
+    { name: "validateOverflowMenu", run: () => validateOverflowMenu(menu) },
     { name: "validateActionRow", run: () => validateActionRow(row) },
     { name: "validateSection", run: () => validateSection(sectionComponent) },
+    { name: "validateCollapsible", run: () => validateCollapsible(collapsibleComponent) },
     { name: "validateContainer", run: () => validateContainer(containerComponent) },
     { name: "validateMessageComponent", run: () => validateMessageComponent(button) },
     { name: "validateV2Message", run: () => validateV2Message(message) },

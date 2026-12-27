@@ -377,6 +377,8 @@ function componentInLabelToAPI(component: ComponentInLabel): LabelComponentData[
       return checkboxGroupToAPI(component as CheckboxGroup);
     case ComponentType.Checkbox:
       return checkboxToAPI(component as Checkbox);
+    case ComponentType.ColorPicker:
+      return component;
   }
 }
 

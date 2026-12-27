@@ -20,6 +20,7 @@ The bot registers `/components` with these scenarios:
 - `layout`: text, separators, sections, accessories, containers and buttons;
 - `media`: thumbnails, media galleries, attachment-backed file components and spoilers;
 - `interactions`: every interactive button style and every message select-menu type;
+- `menus`: overflow menus, collapsibles, and thumbnail sizes;
 - `inputs`: helper data, Discord.js builders and raw Discord API objects in one payload;
 - `validation`: runs every exported validator and displays a structured expected failure;
 - `migration`: creates a legacy message that a button converts to Components V2.

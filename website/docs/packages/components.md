@@ -105,7 +105,9 @@ Every valid nesting point accepts Discord.js component data, official Discord.js
 
 The `container()` helper constructs a new container from options and children. Complete container builders/data can be passed directly to `v2Message()` or normalized explicitly with `validateContainer()`.
 
-`actionRow` follows Discord's message-row constraints: pass one to five buttons, or exactly one string, user, role, mentionable, or channel select menu. Each component may be Discord.js data, an official builder, or a raw API object.
+`actionRow` follows Discord's message-row constraints: pass one to five buttons and overflow menus combined, or exactly one string, user, role, mentionable, or channel select menu. Each component may be Discord.js data, an official builder, or a raw API object.
+
+Overflow menus, collapsibles, and thumbnail sizes require Discord.js 14.29 or newer. `discord-api-types` still marks them as unstable.
 
 For the full option tables, nesting rules, and examples, see the [Components V2 guide](/guide/components/components-v2).
 

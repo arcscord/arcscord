@@ -55,6 +55,8 @@ export const intentsMap: Record<keyof ClientEvents, EventIntentRequirement> = {
   stageInstanceCreate: all("Guilds"),
   stageInstanceUpdate: all("Guilds"),
   stageInstanceDelete: all("Guilds"),
+  voiceChannelStatusUpdate: all("Guilds"),
+  voiceChannelStartTimeUpdate: all("Guilds"),
 
   guildMemberAdd: all("GuildMembers"),
   guildMemberUpdate: all("GuildMembers"),
@@ -123,6 +125,7 @@ export const intentsMap: Record<keyof ClientEvents, EventIntentRequirement> = {
   warn: none,
   applicationCommandPermissionsUpdate: none,
   cacheSweep: none,
+  channelInfo: none,
   clientReady: none,
   entitlementCreate: none,
   entitlementUpdate: none,
