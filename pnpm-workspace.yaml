@@ -1,17 +1,21 @@
 minimumReleaseAgeExcludePrune: true
-
 minimumReleaseAgeExclude:
   - "@arcscord/discord-ui-core@0.2.0"
   - "@arcscord/discord-ui@0.3.0"
   - "@discordjs/builders@1.16.0"
   - discord.js@14.29.0
-shellEmulator: true
 
 trustPolicy: no-downgrade
 trustPolicyExclude:
   - chokidar@4.0.3
   - detect-port@1.6.1
   - semver@6.3.1
+
+peerDependencyRules:
+  allowedVersions:
+    tsconfck>typescript: "6"
+
+shellEmulator: true
 
 packages:
   - "packages/*"
@@ -42,15 +46,12 @@ overrides:
   uuid: ^11.1.1
   webpack-dev-middleware: 7.4.5
 
-onlyBuiltDependencies:
-  - "@prisma/engines"
-  - better-sqlite3
-  - prisma
-peerDependencyRules:
-  allowedVersions:
-    tsconfck>typescript: "6"
-
 allowBuilds:
   core-js: false
   esbuild: true
   sharp: true
+
+onlyBuiltDependencies:
+  - "@prisma/engines"
+  - better-sqlite3
+  - prisma

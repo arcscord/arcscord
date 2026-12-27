@@ -10,12 +10,12 @@
   },
   "dependencies": {
     "@arcscord/components": "workspace:*",
-    "discord-api-types": "^0.38.64",
+    "discord-api-types": "^0.38.65",
     "discord.js": "^14.29.0"
   },
   "devDependencies": {
-    "@types/node": "^24.19.0",
-    "tsx": "^4.23.15",
+    "@types/node": "^24.19.5",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3"
   }
 }

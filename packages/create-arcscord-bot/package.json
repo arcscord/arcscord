@@ -33,12 +33,12 @@
     "typecheck": "tsc -p tsconfig.eslint.json"
   },
   "dependencies": {
-    "@commander-js/extra-typings": "^15.0.0",
-    "@inquirer/prompts": "^8.7.2",
-    "commander": "^15.0.0"
+    "@commander-js/extra-typings": "^15.1.0",
+    "@inquirer/prompts": "^8.8.2",
+    "commander": "^15.1.0"
   },
   "devDependencies": {
-    "@types/node": "^24.19.0",
+    "@types/node": "^24.19.5",
     "typescript": "^6.0.3"
   },
   "engines": {

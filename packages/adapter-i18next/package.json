@@ -40,8 +40,8 @@
   },
   "devDependencies": {
     "arcscord": "workspace:^",
-    "i18next": "^26.4.2",
-    "tsdown": "0.23.0",
+    "i18next": "^26.7.2",
+    "tsdown": "0.23.13",
     "typescript": "^6.0.3",
     "vitest": "4.1.12"
   },

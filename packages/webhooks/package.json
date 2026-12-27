@@ -51,7 +51,7 @@
     "docs": "typedoc"
   },
   "dependencies": {
-    "discord-api-types": "^0.38.56"
+    "discord-api-types": "^0.38.65"
   },
   "peerDependencies": {
     "arcscord": "^1.2.0"
@@ -62,9 +62,9 @@
     }
   },
   "devDependencies": {
-    "@types/node": "^24.19.0",
+    "@types/node": "^24.19.5",
     "arcscord": "workspace:^",
-    "tsdown": "0.23.0",
+    "tsdown": "0.23.13",
     "typedoc": "^0.28.20",
     "typescript": "^6.0.3",
     "vitest": "4.1.12"

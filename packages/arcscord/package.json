@@ -55,7 +55,7 @@
   "dependencies": {
     "@arcscord/components": "workspace:^",
     "@arcscord/error": "workspace:^",
-    "discord-api-types": "^0.38.64"
+    "discord-api-types": "^0.38.65"
   },
   "peerDependencies": {
     "discord.js": "^14.29.0",
@@ -63,10 +63,10 @@
     "typescript": "^5.4.0 || ^6.0.0"
   },
   "devDependencies": {
-    "@types/node": "^24.19.0",
+    "@types/node": "^24.19.5",
     "discord.js": "^14.29.0",
-    "i18next": "^26.4.2",
-    "tsdown": "0.23.0",
+    "i18next": "^26.7.2",
+    "tsdown": "0.23.13",
     "typedoc": "^0.28.20",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12"
