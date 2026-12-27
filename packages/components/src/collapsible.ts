@@ -10,11 +10,13 @@ import type {
 import type { MessageActionRow, MessageActionRowInput } from "./action-row";
 import type { CanonicalComponentData, ComponentBuilderLike } from "./component";
 import type { FileComponentInput } from "./file";
+import type { UpTo } from "./list-arguments";
 import type { MediaGalleryComponentInput } from "./media-gallery";
 import type { CanonicalSectionComponentData, SectionComponentInput } from "./section";
 import type { SeparatorComponentInput } from "./separator";
 import type { TextDisplayInput } from "./text";
 import { ComponentType } from "discord-api-types/v10";
+import { resolveListArguments } from "./list-arguments";
 import { rootContext } from "./validation/context";
 import { decodeCollapsible } from "./validation/layout";
 
@@ -46,6 +48,9 @@ export type CollapsibleOptions = Omit<CollapsibleComponentData, "type" | "items"
   readonly items: readonly CollapsibleItemInput[];
 };
 
+/** Tuple enforcing Discord's limit of one to ten items per collapsible. */
+export type CollapsibleItemList = UpTo<CollapsibleItemInput, 10>;
+
 /** Canonical child stored in a validated collapsible item. */
 export type CanonicalCollapsibleChild
   = | MessageActionRow
@@ -75,15 +80,36 @@ export type CanonicalCollapsibleComponentData = {
  *
  * `discord-api-types` still marks this component as unstable; its API may change.
  *
- * @param options - One to ten items, each with a `label`, optional `description` and
+ * @param items - One to ten items, each with a `label`, optional `description` and
  * `expanded` state, and at least one child component. Strings become text displays.
  * @example
  * ```ts
- * collapsible({
- *   items: [{ label: "Changelog", expanded: true, components: ["- Fixed a bug"] }],
- * })
+ * collapsible(
+ *   { label: "New content", expanded: true, components: ["Two new heroes."] },
+ *   { label: "Fixes", components: ["- Fixed a bug"] },
+ * )
  * ```
  */
-export function collapsible(options: CollapsibleOptions): CanonicalCollapsibleComponentData {
-  return decodeCollapsible({ ...options, type: ComponentType.Collapsible }, rootContext("collapsible"));
+export function collapsible(...items: CollapsibleItemList): CanonicalCollapsibleComponentData;
+/**
+ * Creates a collapsible with explicit options.
+ *
+ * @param options - Collapsible fields such as `id`.
+ * @param items - One to ten items.
+ */
+export function collapsible(options: Omit<CollapsibleOptions, "items">, ...items: CollapsibleItemList): CanonicalCollapsibleComponentData;
+/**
+ * Creates a collapsible from a single object, for example when items are built dynamically.
+ *
+ * @param options - One to ten items, plus an optional `id`.
+ */
+export function collapsible(options: CollapsibleOptions): CanonicalCollapsibleComponentData;
+export function collapsible(
+  first: CollapsibleOptions | Omit<CollapsibleOptions, "items"> | CollapsibleItemInput,
+  ...items: readonly CollapsibleItemInput[]
+): CanonicalCollapsibleComponentData {
+  return decodeCollapsible({
+    ...resolveListArguments("items", first, items),
+    type: ComponentType.Collapsible,
+  }, rootContext("collapsible"));
 }

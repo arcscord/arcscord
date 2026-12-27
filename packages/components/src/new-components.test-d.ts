@@ -42,6 +42,25 @@ describe("overflow menu and collapsible public types", () => {
     validateMessageComponent({ customId: "item", label: "Item" });
   });
 
+  it("limits groups and items passed as arguments", () => {
+    const group = { components: [{ customId: "item", label: "Item" }] };
+    const item = { label: "Item", components: ["Text"] };
+    expectTypeOf(overflowMenu(group, group)).toEqualTypeOf<CanonicalOverflowMenuComponentData>();
+    expectTypeOf(overflowMenu({ id: 1 }, group, group, group, group, group, group, group, group)).toEqualTypeOf<CanonicalOverflowMenuComponentData>();
+    expectTypeOf(collapsible(item, item)).toEqualTypeOf<CanonicalCollapsibleComponentData>();
+    expectTypeOf(collapsible({ id: 1 }, item, item, item, item, item, item, item, item, item, item)).toEqualTypeOf<CanonicalCollapsibleComponentData>();
+    // @ts-expect-error An overflow menu holds at most eight groups.
+    overflowMenu(group, group, group, group, group, group, group, group, group);
+    // @ts-expect-error A collapsible holds at most ten items.
+    collapsible(item, item, item, item, item, item, item, item, item, item, item);
+    // @ts-expect-error Options need at least one group.
+    overflowMenu({ id: 1 });
+    // @ts-expect-error Options need at least one item.
+    collapsible({ id: 1 });
+    // @ts-expect-error Complete data cannot be combined with more groups.
+    overflowMenu({ groups: [group] }, group);
+  });
+
   it("produces payloads accepted by Discord.js", () => {
     const menu = overflowMenu({ groups: [{ components: [menuActionItem({ customId: "item", label: "Item" })] }] });
     const payload = v2Message(

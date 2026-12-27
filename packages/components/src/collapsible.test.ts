@@ -32,6 +32,28 @@ describe("collapsible", () => {
     });
   });
 
+  it("accepts items as arguments, with or without options", () => {
+    const other = { label: "Other", expanded: true, components: ["Body"] };
+    const expected = collapsible({ items: [textItem, other] });
+    const itemBuilder = new CollapsibleItemBuilder()
+      .setLabel("Item")
+      .addTextDisplayComponents(new TextDisplayBuilder().setContent("Text"));
+
+    expect(collapsible(textItem, other)).toEqual(expected);
+    expect(collapsible({ id: 4 }, textItem, other)).toEqual({ ...expected, id: 4 });
+    expect(collapsible({ id: 4, items: [textItem] })).toEqual(collapsible({ id: 4 }, textItem));
+    expect(collapsible(itemBuilder, other)).toEqual(collapsible({ items: [itemBuilder, other] }));
+  });
+
+  it.each([
+    ["options without items", [{ id: 4 }], "collapsible.items"],
+    ["an item without components", [{ label: "Item" }], "collapsible.items[0].components"],
+    ["items after complete data", [{ items: [textItem] }, textItem], "collapsible.items[0].label"],
+    ["eleven items", Array.from({ length: 11 }).fill(textItem), "collapsible.items"],
+  ])("rejects %s passed as arguments", (_, args, path) => {
+    expect(() => Reflect.apply(collapsible, undefined, args)).toThrow(expect.objectContaining({ path }));
+  });
+
   it("accepts every supported child component", () => {
     const result = collapsible({
       items: [{

@@ -11,7 +11,9 @@ import type {
   OverflowMenuGroupData,
 } from "discord.js";
 import type { CanonicalComponentData, ComponentBuilderLike } from "./component";
+import type { UpTo } from "./list-arguments";
 import { ComponentType as DiscordComponentType } from "discord-api-types/v10";
+import { resolveListArguments } from "./list-arguments";
 import { rootContext } from "./validation/context";
 import { decodeMenuActionItem, decodeOverflowMenu } from "./validation/interactive";
 
@@ -62,6 +64,9 @@ export type OverflowMenuOptions = Omit<OverflowMenuComponentData, "type" | "grou
   readonly groups: readonly OverflowMenuGroupInput[];
 };
 
+/** Tuple enforcing Discord's limit of one to eight groups per overflow menu. */
+export type OverflowMenuGroupList = UpTo<OverflowMenuGroupInput, 8>;
+
 /** Canonical overflow menu data returned by validation. */
 export type CanonicalOverflowMenuComponentData = CanonicalComponentData<OverflowMenuComponentData, ComponentType.OverflowMenu>;
 
@@ -86,17 +91,35 @@ export function menuActionItem(options: MenuActionItemOptions): MenuActionItemCo
  *
  * `discord-api-types` still marks this component as unstable; its API may change.
  *
- * @param options - One to eight groups containing at most eight items in total, plus an optional `id`.
+ * @param groups - One to eight groups containing at most eight items in total.
  * @example
  * ```ts
- * overflowMenu({
- *   groups: [{
- *     label: "Moderation",
- *     components: [menuActionItem({ customId: "kick", label: "Kick" })],
- *   }],
- * })
+ * overflowMenu(
+ *   { label: "Moderation", components: [menuActionItem({ customId: "kick", label: "Kick" })] },
+ *   { components: [menuActionItem({ customId: "history", label: "History" })] },
+ * )
  * ```
  */
-export function overflowMenu(options: OverflowMenuOptions): CanonicalOverflowMenuComponentData {
-  return decodeOverflowMenu({ ...options, type: DiscordComponentType.OverflowMenu }, rootContext("overflowMenu"));
+export function overflowMenu(...groups: OverflowMenuGroupList): CanonicalOverflowMenuComponentData;
+/**
+ * Creates an overflow menu with explicit options.
+ *
+ * @param options - Overflow menu fields such as `id`.
+ * @param groups - One to eight groups containing at most eight items in total.
+ */
+export function overflowMenu(options: Omit<OverflowMenuOptions, "groups">, ...groups: OverflowMenuGroupList): CanonicalOverflowMenuComponentData;
+/**
+ * Creates an overflow menu from a single object, for example when groups are built dynamically.
+ *
+ * @param options - One to eight groups containing at most eight items in total, plus an optional `id`.
+ */
+export function overflowMenu(options: OverflowMenuOptions): CanonicalOverflowMenuComponentData;
+export function overflowMenu(
+  first: OverflowMenuOptions | Omit<OverflowMenuOptions, "groups"> | OverflowMenuGroupInput,
+  ...groups: readonly OverflowMenuGroupInput[]
+): CanonicalOverflowMenuComponentData {
+  return decodeOverflowMenu({
+    ...resolveListArguments("groups", first, groups),
+    type: DiscordComponentType.OverflowMenu,
+  }, rootContext("overflowMenu"));
 }

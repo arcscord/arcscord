@@ -140,22 +140,20 @@ export function menusScenario(): MessageV2EditReplyOptions {
     "# Overflow menus, collapsibles, and thumbnail sizes",
     actionRow(
       testButton("Primary", componentIds.buttons.primary, ButtonStyle.Primary),
-      overflowMenu({
-        groups: [
-          {
-            label: "Actions",
-            components: [
-              menuActionItem({ customId: componentIds.menuItems.default, label: "Default", description: "A standard action", emoji: "✨" }),
-              menuActionItem({ customId: componentIds.menuItems.danger, label: "Danger", style: "danger" }),
-            ],
-          },
-          { components: [menuActionItem({ style: "link", url: "https://arcscord.dev", label: "Link" })] },
-        ],
-      }),
+      overflowMenu(
+        {
+          label: "Actions",
+          components: [
+            menuActionItem({ customId: componentIds.menuItems.default, label: "Default", description: "A standard action", emoji: "✨" }),
+            menuActionItem({ customId: componentIds.menuItems.danger, label: "Danger", style: "danger" }),
+          ],
+        },
+        { components: [menuActionItem({ style: "link", url: "https://arcscord.dev", label: "Link" })] },
+      ),
     ),
     section(
       "An overflow menu can also be a section accessory.",
-      accessory(overflowMenu({ groups: [{ components: [{ customId: componentIds.menuItems.section, label: "From a section" }] }] })),
+      accessory(overflowMenu({ components: [{ customId: componentIds.menuItems.section, label: "From a section" }] })),
     ),
     container(
       collapsible({

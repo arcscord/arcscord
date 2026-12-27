@@ -97,28 +97,26 @@ These components require Discord.js 14.29 or newer. `discord-api-types` still ma
 import { actionRow, collapsible, menuActionItem, overflowMenu, v2Message } from "@arcscord/components";
 
 const payload = v2Message(
-  collapsible({
-    items: [
-      { label: "New content", expanded: true, components: ["Two new heroes."] },
-      { label: "Fixes", description: "3 changes", components: ["- Fixed the speed bug"] },
-    ],
-  }),
+  collapsible(
+    { label: "New content", expanded: true, components: ["Two new heroes."] },
+    { label: "Fixes", description: "3 changes", components: ["- Fixed the speed bug"] },
+  ),
   actionRow(
-    overflowMenu({
-      groups: [
-        {
-          label: "Moderation",
-          components: [
-            menuActionItem({ customId: "kick", label: "Kick" }),
-            menuActionItem({ customId: "ban", label: "Ban", style: "danger" }),
-          ],
-        },
-        { components: [menuActionItem({ style: "link", url: "https://example.com", label: "History" })] },
-      ],
-    }),
+    overflowMenu(
+      {
+        label: "Moderation",
+        components: [
+          menuActionItem({ customId: "kick", label: "Kick" }),
+          menuActionItem({ customId: "ban", label: "Ban", style: "danger" }),
+        ],
+      },
+      { components: [menuActionItem({ style: "link", url: "https://example.com", label: "History" })] },
+    ),
   ),
 );
 ```
+
+Both helpers also accept options first, as in `collapsible({ id: 1 }, ...)`, or a single object with `groups` or `items`, which suits lists built dynamically.
 
 An overflow menu holds one to eight groups and at most eight items in total. A collapsible holds one to ten items, each with at least one child. Clicking a menu item emits a Discord.js `MenuActionItemInteraction`. Thumbnails also accept a `size`: `"largeResponsive"` (default), `"large"`, `"mediumResponsive"`, `"medium"`, or `"small"`.
 

@@ -352,7 +352,7 @@ Arcscord's `stringSelectMenu()`, `userSelectMenu()`, and related helpers already
 
 ---
 
-## `overflowMenu(options)`
+## `overflowMenu(options?, ...groups)`
 
 Displays a button that opens a menu of actions. Place it in an `actionRow()`, alongside buttons if needed, or in a section `accessory()`. It requires Discord.js 14.29 or newer and is still marked as unstable by `discord-api-types`.
 
@@ -361,25 +361,20 @@ import { actionRow, menuActionItem, overflowMenu } from "arcscord";
 
 actionRow(
   warnButton.build(),
-  overflowMenu({
-    groups: [
-      {
-        label: "Moderation",
-        components: [
-          menuActionItem({ customId: "kick", label: "Kick" }),
-          menuActionItem({ customId: "ban", label: "Ban", style: "danger" }),
-        ],
-      },
-      { components: [menuActionItem({ style: "link", url: "https://example.com", label: "History" })] },
-    ],
-  }),
+  overflowMenu(
+    {
+      label: "Moderation",
+      components: [
+        menuActionItem({ customId: "kick", label: "Kick" }),
+        menuActionItem({ customId: "ban", label: "Ban", style: "danger" }),
+      ],
+    },
+    { components: [menuActionItem({ style: "link", url: "https://example.com", label: "History" })] },
+  ),
 )
 ```
 
-| Option | Type | Required | Description |
-|---|---|---|---|
-| `groups` | `OverflowMenuGroup[]` | Yes | 1 to 8 groups, with at most 8 items across all groups. |
-| `id` | `number` | No | Internal component ID. |
+Pass 1 to 8 groups, with at most 8 items across all groups. An internal component ID can come first: `overflowMenu({ id: 10 }, group)`. When groups are built dynamically, pass a single object instead: `overflowMenu({ id: 10, groups })`.
 
 Each group has an optional `label` (1–80 characters) and a `components` array of items. Each `menuActionItem()` accepts:
 
@@ -404,25 +399,20 @@ Arcscord component handlers do not route menu item clicks yet. Handle them with 
 
 ---
 
-## `collapsible(options)`
+## `collapsible(options?, ...items)`
 
 Groups components into items that each user can expand or collapse. No interaction is sent to the bot. It can be placed at the top level or in a container, but not inside another collapsible. It requires Discord.js 14.29 or newer and is still marked as unstable by `discord-api-types`.
 
 ```ts
 import { collapsible } from "arcscord";
 
-collapsible({
-  items: [
-    { label: "New content", expanded: true, components: ["Two new heroes."] },
-    { label: "Fixes", description: "3 changes", components: ["- Fixed the speed bug"] },
-  ],
-})
+collapsible(
+  { label: "New content", expanded: true, components: ["Two new heroes."] },
+  { label: "Fixes", description: "3 changes", components: ["- Fixed the speed bug"] },
+)
 ```
 
-| Option | Type | Required | Description |
-|---|---|---|---|
-| `items` | `CollapsibleItem[]` | Yes | 1 to 10 items. |
-| `id` | `number` | No | Internal component ID. |
+Pass 1 to 10 items. An internal component ID can come first: `collapsible({ id: 10 }, item)`. When items are built dynamically, pass a single object instead: `collapsible({ id: 10, items })`.
 
 Each item accepts:
 

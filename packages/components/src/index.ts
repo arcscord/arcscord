@@ -26,6 +26,7 @@ export type {
   CollapsibleChild,
   CollapsibleComponentInput,
   CollapsibleItemInput,
+  CollapsibleItemList,
   CollapsibleOptions,
 } from "./collapsible";
 export type { CanonicalComponentData, ComponentBuilderLike } from "./component";
@@ -64,6 +65,7 @@ export type {
   MenuActionItemInput,
   MenuActionItemOptions,
   OverflowMenuGroupInput,
+  OverflowMenuGroupList,
   OverflowMenuInput,
   OverflowMenuOptions,
   StringMenuActionItemStyle,

@@ -161,6 +161,30 @@ describe("overflowMenu", () => {
 describe("overflow menu placement", () => {
   const button = new ButtonBuilder().setCustomId("warn").setLabel("Warn").setStyle(ButtonStyle.Secondary);
 
+  it("accepts groups as arguments, with or without options", () => {
+    const [first, second] = [{ label: "First", components: items(1, "a") }, { components: items(1, "b") }];
+    const expected = overflowMenu({ groups: [first, second] });
+    const groupBuilder = new OverflowMenuGroupBuilder()
+      .setLabel("First")
+      .addComponents(new MenuActionItemBuilder().setCustomId("a-0").setLabel("Item 0").setStyle(MenuActionItemStyle.Default));
+
+    expect(overflowMenu(first, second)).toEqual(expected);
+    expect(overflowMenu({ id: 4 }, first, second)).toEqual({ ...expected, id: 4 });
+    expect(overflowMenu({}, first, second)).toEqual(expected);
+    expect(overflowMenu({ id: 4, groups: [first] })).toEqual(overflowMenu({ id: 4 }, first));
+    expect(overflowMenu(groupBuilder, second)).toEqual(overflowMenu({ groups: [groupBuilder, second] }));
+  });
+
+  it.each([
+    ["options without groups", [{ id: 4 }], "overflowMenu.groups"],
+    ["a group without components", [{ label: "Group" }], "overflowMenu.groups[0].components"],
+    ["groups after complete data", [{ groups: [{ components: items(1) }] }, { components: items(1, "b") }], "overflowMenu.groups[0].components"],
+    ["a null group", [null], "overflowMenu.groups[0]"],
+    ["nine groups", Array.from({ length: 9 }, (_, index) => ({ components: items(1, `group-${index}`) })), "overflowMenu.groups"],
+  ])("rejects %s passed as arguments", (_, args, path) => {
+    expect(() => Reflect.apply(overflowMenu, undefined, args)).toThrow(expect.objectContaining({ path }));
+  });
+
   it("combines with buttons in an action row, up to five components", () => {
     expect(actionRow(button, menu()).components).toMatchObject([
       { type: ComponentType.Button, customId: "warn" },
