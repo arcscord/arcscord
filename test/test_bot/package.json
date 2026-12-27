@@ -22,9 +22,9 @@
     "discord.js": "^14.29.0"
   },
   "devDependencies": {
-    "@inlang/paraglide-js": "^2.25.4",
-    "@types/node": "^24.19.0",
-    "tsx": "^4.23.15",
+    "@inlang/paraglide-js": "^2.29.3",
+    "@types/node": "^24.19.5",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3"
   }
 }
