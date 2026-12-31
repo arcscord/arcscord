@@ -1,5 +1,7 @@
 import type { Client } from "../client";
+import type { AnyCommand } from "../command";
 import type { ArcscordError } from "../errors";
+import type { InteractionAdapter } from "../interaction";
 import type { LogFunc, LoggerConstructor, LoggerOptions } from "../logger";
 import type { ArcModel } from "../model";
 import type { EventIngress } from "../transport";
@@ -16,6 +18,10 @@ export type AppLoggerOptions = LoggerOptions & {
 export type AppOptions<Model extends ArcModel = ArcModel> = {
   modelId: Model["id"];
   clients?: readonly Client<Model>[];
+  /** Commands run for every client. More can be added with `app.loadCommands()`. */
+  commands?: readonly AnyCommand<Model>[];
+  /** Reads and answers interactions. Required to run commands. */
+  interactions?: InteractionAdapter<Model>;
   /**
    * Event source shared by every client without its own connection, such as a
    * queue fed by a Gateway service. Events are routed by application ID.
@@ -42,7 +48,7 @@ export type AppOptions<Model extends ArcModel = ArcModel> = {
 };
 
 /** Options accepted by the `createApp` function of an adapter. */
-export type AdapterAppOptions<Model extends ArcModel> = Omit<AppOptions<Model>, "modelId">;
+export type AdapterAppOptions<Model extends ArcModel> = Omit<AppOptions<Model>, "interactions" | "modelId">;
 
 /** Outcome of a successful `start()`. */
 export type AppStartReport<Model extends ArcModel = ArcModel> = {

@@ -22,3 +22,16 @@ it("refuses clients from another model", () => {
   // @ts-expect-error an API client cannot join a Discord.js App.
   discordjs.createApp({ clients: [apiClient] });
 });
+
+it("refuses commands from another model", () => {
+  const apiCommand = api.createCommand({ name: "a", description: "", run: ctx => ctx.reply("") });
+  const nativeCommand = discordjs.createCommand({ name: "a", description: "", run: ctx => ctx.reply("") });
+
+  api.createApp({ commands: [apiCommand] }).loadCommands([apiCommand]);
+  const app = discordjs.createApp({ commands: [nativeCommand] });
+  app.loadCommands([nativeCommand]);
+  // @ts-expect-error a Discord.js command cannot run in an API App.
+  api.createApp({ commands: [nativeCommand] });
+  // @ts-expect-error an API command cannot run in a Discord.js App.
+  app.loadCommands([apiCommand]);
+});

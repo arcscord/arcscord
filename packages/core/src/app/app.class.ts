@@ -1,5 +1,6 @@
 import type { Result } from "@arcscord/error";
 import type { Client, LifecycleState } from "../client";
+import type { AnyCommand } from "../command";
 import type { BaseContext } from "../context";
 import type { LoggerInterface } from "../logger";
 import type { ArcModel } from "../model";
@@ -7,6 +8,7 @@ import type { EventDelivery, EventIngress, EventSink, IncomingEvent } from "../t
 import type { AppOptions, AppStartReport } from "./app.type";
 import { error, ok } from "@arcscord/error";
 import { ClientRegistry } from "../client";
+import { CommandManager } from "../command/command_manager.class";
 import { ArcscordError } from "../errors";
 import { ArcLogger, createLogger } from "../logger";
 import { createDeadline, raceAbort } from "../utils/abort";
@@ -33,6 +35,8 @@ export class App<Model extends ArcModel = ArcModel> {
   readonly ingress: EventIngress<Model> | undefined;
 
   private readonly modelId: Model["id"];
+  /** Absent when the App was created without an interaction adapter. */
+  private readonly commands: CommandManager<Model> | undefined;
   private readonly onClientFailure: "abort" | "continue";
   private readonly startTimeout: number;
   private readonly registered = new Map<string, Client<Model>>();
@@ -65,6 +69,19 @@ export class App<Model extends ArcModel = ArcModel> {
       options.logger?.loggerFunc,
       options.logger,
     );
+
+    this.commands = options.interactions && new CommandManager({
+      adapter: options.interactions,
+      logger: this.logger,
+      modelId: this.modelId,
+    });
+    // Before the clients, which would stay attached to this App.
+    if (options.commands?.length) {
+      const [invalid] = this.loadCommands(options.commands);
+      if (invalid !== null) {
+        throw new TypeError(invalid.message, { cause: invalid });
+      }
+    }
 
     for (const client of options.clients ?? []) {
       const invalid = this.validateClient(client);
@@ -117,11 +134,25 @@ export class App<Model extends ArcModel = ArcModel> {
   }
 
   /**
-   * Processes one routed event. Managers plug in here; until then, events are
-   * only traced.
+   * Adds commands for every client of the App, even while it runs. When one is
+   * invalid, none of them is added.
+   *
+   * This does not publish them to Discord: see `commandsToJSON`.
    */
+  loadCommands(commands: readonly AnyCommand<Model>[]): Result<true, ArcscordError<"COMMAND_VALIDATION_FAILED">> {
+    return this.commands?.load(commands) ?? error(new ArcscordError({
+      code: "COMMAND_VALIDATION_FAILED",
+      message: "This App has no interaction adapter, so it cannot run commands",
+      metadata: { rule: "interaction-adapter-missing" },
+    }));
+  }
+
+  /** Processes one routed event. Events without a handler are only traced. */
   protected async dispatch(context: BaseContext<Model>, event: Model["event"]): Promise<void> {
-    this.logger.trace("event ignored: no manager is registered", {
+    if (await this.commands?.handle(context, event)) {
+      return;
+    }
+    this.logger.trace("event ignored: no handler", {
       event: event.name,
       client: context.client.name,
       shard: context.shard?.id,
