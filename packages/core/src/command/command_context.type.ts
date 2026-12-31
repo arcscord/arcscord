@@ -1,9 +1,9 @@
 import type { NonNullish, Result } from "@arcscord/error";
-import type { LocaleString, MessageFlags } from "discord-api-types/v10";
+import type { Locale, MessageFlags } from "discord-api-types/v10";
 import type { BaseContext } from "../context";
 import type { ArcscordError } from "../errors";
 import type { ArcModel } from "../model";
-import type { AnyCommand, AnySubCommand } from "./command.type";
+import type { RunnableCommand } from "./command.type";
 import type { CommandMiddleware, NextCommandMiddleware } from "./command_middleware";
 import type { Choices, OptionsList, OptionValues } from "./option.type";
 
@@ -28,7 +28,7 @@ export type CommandSurface = "message" | "slash" | "user";
 // eslint-disable-next-line ts/consistent-type-definitions
 export interface CommandInteractionFields<Model extends ArcModel, Interaction> extends BaseContext<Model> {
   /** Command or subcommand being run. */
-  readonly command: AnyCommand<Model> | AnySubCommand<Model>;
+  readonly command: RunnableCommand<Model>;
   /** Interaction as provided by the adapter. */
   readonly interaction: Interaction;
   /** User who ran the command. */
@@ -36,7 +36,7 @@ export interface CommandInteractionFields<Model extends ArcModel, Interaction> e
   readonly guildId: string | null;
   readonly channelId: string;
   /** Language of the user, as sent by Discord. */
-  readonly locale: LocaleString;
+  readonly locale: `${Locale}`;
 
   /** Creates a success result. */
   ok: (value?: string | true) => Result<string | true, never>;

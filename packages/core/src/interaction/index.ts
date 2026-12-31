@@ -1,5 +1,9 @@
 export type {
+  IncomingAutocomplete,
   IncomingCommand,
+  IncomingMessageCommand,
+  IncomingSlashCommand,
+  IncomingUserCommand,
   InteractionAdapter,
   InteractionResponder,
   OptionReading,

@@ -12,13 +12,14 @@ const createCommand = createCommandFactory<TestModel>("test");
 const reply = vi.fn(async () => {});
 
 const interactions: InteractionAdapter<TestModel> = {
-  readCommand: ({ name, command }) => {
+  readInteraction: ({ name, command }) => {
     if (name === "broken") {
       throw new Error("unreadable event");
     }
     return command === undefined
       ? undefined
       : {
+          type: "slash",
           name: command,
           interactionId: "1",
           interaction: {},

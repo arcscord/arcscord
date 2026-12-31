@@ -1,18 +1,37 @@
 import type { BaseContext } from "../context";
-import type { IncomingCommand } from "../interaction";
+import type { IncomingAutocomplete, IncomingCommand } from "../interaction";
 import type { ArcModel } from "../model";
-import type { SlashCommand } from "./command.type";
-import type { DeferReplyOptions, ReplyResult, SlashCommandContext } from "./command_context.type";
+import type { RunnableCommand } from "./command.type";
+import type {
+  AutocompleteContext,
+  CommandInteractionFields,
+  CommandSurface,
+  DeferReplyOptions,
+  MessageCommandContext,
+  ReplyResult,
+  SlashCommandContext,
+  UserCommandContext,
+} from "./command_context.type";
+import type { Choices, OptionsList } from "./option.type";
 import { error, ok } from "@arcscord/error";
 import { runOperation } from "../interaction/interaction_operation";
+import { normalizeChoices } from "./option_parser";
+
+const MAX_CHOICES = 25;
+
+type CommonFields = Record<Exclude<keyof CommandInteractionFields<ArcModel, unknown>, "shard">, unknown>;
+
+/** Context of any surface. */
+export type AnyCommandContext<Model extends ArcModel>
+  = MessageCommandContext<Model> | SlashCommandContext<Model> | UserCommandContext<Model>;
 
 /** Creates the context given to middlewares, then to the command. */
 export function createCommandContext<Model extends ArcModel>(
   origin: BaseContext<Model>,
-  command: SlashCommand<Model>,
+  command: RunnableCommand<Model>,
   incoming: IncomingCommand<Model>,
   options: Record<string, unknown>,
-): SlashCommandContext<Model> {
+): AnyCommandContext<Model> {
   const { responder } = incoming;
   const send = (operation: "editReply" | "followUp" | "reply") =>
     (message: object | string, extra?: object): Promise<ReplyResult> => {
@@ -24,16 +43,8 @@ export function createCommandContext<Model extends ArcModel>(
     };
 
   const context = {
-    ...incoming.context,
-    ...origin,
-    type: "slash",
-    command,
-    interaction: incoming.interaction,
-    user: incoming.user,
-    guildId: incoming.guildId,
-    channelId: incoming.channelId,
-    locale: incoming.locale,
-    options,
+    ...createFields(origin, command, incoming),
+    ...getSurfaceFields(incoming, options),
     additional: {},
     get deferred() {
       return responder.deferred;
@@ -49,11 +60,78 @@ export function createCommandContext<Model extends ArcModel>(
       return true as const;
     }),
     fetchReply: () => runOperation("fetchReply", () => responder.fetchReply()),
+  } satisfies Record<Exclude<keyof AnyCommandContext<ArcModel>, "shard">, unknown>;
+
+  // The types of the options and of the model members are guaranteed by the parser and the adapter.
+  return context as unknown as AnyCommandContext<Model>;
+}
+
+/** Creates the context given to an autocomplete handler. */
+export function createAutocompleteContext<Model extends ArcModel>(
+  origin: BaseContext<Model>,
+  command: RunnableCommand<Model>,
+  incoming: IncomingAutocomplete<Model>,
+  options: OptionsList,
+): AutocompleteContext<Model> {
+  const context = {
+    ...createFields(origin, command, incoming),
+    ...incoming.focused,
+    options: readFilledOptions(incoming, options),
+    sendChoices: (choices: Choices<number | string>) => runOperation("sendChoices", async () => {
+      const named = normalizeChoices(choices);
+      if (named.length > MAX_CHOICES) {
+        throw new RangeError(`Discord accepts up to ${MAX_CHOICES} choices, received ${named.length}`);
+      }
+      await incoming.sendChoices(named);
+      return true as const;
+    }),
+  } satisfies Record<Exclude<keyof AutocompleteContext, "shard">, unknown>;
+
+  return context as unknown as AutocompleteContext<Model>;
+}
+
+function createFields<Model extends ArcModel>(
+  origin: BaseContext<Model>,
+  command: RunnableCommand<Model>,
+  incoming: IncomingAutocomplete<Model> | IncomingCommand<Model>,
+): CommonFields {
+  return {
+    ...incoming.context,
+    ...origin,
+    command,
+    interaction: incoming.interaction,
+    user: incoming.user,
+    guildId: incoming.guildId,
+    channelId: incoming.channelId,
+    locale: incoming.locale,
     ok: (value: string | true = true) => ok(value),
     error,
     inGuild: () => incoming.guildId !== null,
-  } satisfies Record<Exclude<keyof SlashCommandContext, "shard">, unknown>;
+  };
+}
 
-  // The types of the options and of the model members are guaranteed by the parser and the adapter.
-  return context as unknown as SlashCommandContext<Model>;
+function getSurfaceFields(incoming: IncomingCommand<any>, options: Record<string, unknown>): { type: CommandSurface; [target: string]: unknown } {
+  switch (incoming.type) {
+    case "slash":
+      return { type: incoming.type, options };
+    case "user":
+      return { type: incoming.type, targetUser: incoming.targetUser, targetMember: incoming.targetMember };
+    case "message":
+      return { type: incoming.type, targetMessage: incoming.targetMessage };
+  }
+}
+
+/** Reads the other options without validation: the user is still typing. */
+function readFilledOptions({ focused, readOption }: IncomingAutocomplete<any>, options: OptionsList): Record<string, unknown> {
+  const values: Record<string, unknown> = {};
+  for (const [name, { type }] of Object.entries(options)) {
+    if (name === focused.name || !(type === "boolean" || type === "integer" || type === "number" || type === "string")) {
+      continue;
+    }
+    const reading = readOption(name, type);
+    if (reading.status === "found") {
+      values[name] = reading.value;
+    }
+  }
+  return values;
 }

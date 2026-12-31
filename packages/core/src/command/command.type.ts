@@ -105,6 +105,10 @@ export type ParentCommand<Model extends ArcModel = ArcModel, Name extends string
 export type AnyCommand<Model extends ArcModel = ArcModel>
   = MenuCommand<Model> | ParentCommand<Model> | SlashCommand<Model>;
 
+/** Commands and subcommands which have a `run` function. */
+export type RunnableCommand<Model extends ArcModel = ArcModel>
+  = AnySubCommand<Model> | MenuCommand<Model> | SlashCommand<Model>;
+
 /** Subcommand created by the `createSubCommand` function of an adapter. */
 export type SubCommand<
   Model extends ArcModel = ArcModel,

@@ -5,7 +5,8 @@ import { parseOptions } from "./option_parser";
 
 function parse(option: Record<string, unknown>, reading: OptionReading) {
   const [err, values] = parseOptions(
-    { name: "test", readOption: () => reading },
+    "test",
+    { readOption: () => reading },
     { value: { description: "d", ...option } as Option },
   );
   return err ? err.metadata.reason : values;

@@ -10,8 +10,9 @@ import { commandOptionTypes } from "@arcscord/core";
 
 /** Reads and answers interactions with the native methods of Discord.js. */
 export const interactionAdapter: InteractionAdapter<DiscordJsModel> = {
-  readCommand: ({ data: interaction }) => interaction.isChatInputCommand()
+  readInteraction: ({ data: interaction }) => interaction.isChatInputCommand()
     ? {
+        type: "slash",
         name: interaction.commandName,
         interactionId: interaction.id,
         interaction,

@@ -82,8 +82,61 @@ describe("commandsToJSON", () => {
     }]);
   });
 
-  it("refuses the surfaces which it cannot convert yet", () => {
-    const menu = createCommand({ user: { name: "Avatar" }, run });
-    expect(() => commandsToJSON([menu])).toThrow("\"Avatar\" uses a menu or subcommands");
+  it("gives one entry for each surface", () => {
+    const command = createCommand({
+      name: "avatar",
+      description: "Show an avatar",
+      user: { name: "Avatar", nameLocalizations: { fr: "Photo" }, contexts: ["guild"] },
+      message: { name: "Author avatar", defaultMemberPermissions: "BanMembers" },
+      run,
+    });
+
+    expect(JSON.parse(JSON.stringify(commandsToJSON([command, createCommand({ user: { name: "Profile" }, run })])))).toEqual([
+      { type: 1, name: "avatar", description: "Show an avatar" },
+      { type: 2, name: "Avatar", name_localizations: { fr: "Photo" }, contexts: [0] },
+      { type: 3, name: "Author avatar", default_member_permissions: "4" },
+      { type: 2, name: "Profile" },
+    ]);
+  });
+
+  it("nests subcommands, groups and suggested options", () => {
+    const set = createSubCommand({
+      name: "set",
+      nameLocalizations: { fr: "definir" },
+      description: "Set",
+      options: { key: { type: "string", description: "Key", autocomplete: true, required: true } },
+      autocomplete: { key: () => {} },
+      run,
+    });
+    const command = createCommand({
+      name: "mod",
+      description: "Moderation",
+      defaultMemberPermissions: "BanMembers",
+      subCommands: [createSubCommand({ name: "ban", description: "Ban", run })],
+      subCommandGroups: { config: { description: "Settings", descriptionLocalizations: { fr: "Réglages" }, subCommands: [set] } },
+    });
+
+    expect(JSON.parse(JSON.stringify(commandsToJSON([command])))).toEqual([{
+      type: 1,
+      name: "mod",
+      description: "Moderation",
+      default_member_permissions: "4",
+      options: [
+        { type: 1, name: "ban", description: "Ban" },
+        {
+          type: 2,
+          name: "config",
+          description: "Settings",
+          description_localizations: { fr: "Réglages" },
+          options: [{
+            type: 1,
+            name: "set",
+            name_localizations: { fr: "definir" },
+            description: "Set",
+            options: [{ type: 3, name: "key", description: "Key", required: true, autocomplete: true }],
+          }],
+        },
+      ],
+    }]);
   });
 });

@@ -1,6 +1,6 @@
 import type { Result } from "@arcscord/error";
 import type { ArcscordErrorMetadata } from "../errors";
-import type { IncomingCommand } from "../interaction";
+import type { IncomingSlashCommand } from "../interaction";
 import type { Choices, NamedChoice, Option, OptionsList } from "./option.type";
 import { error, ok } from "@arcscord/error";
 import { ArcscordError } from "../errors";
@@ -19,7 +19,8 @@ const failureMessages: Record<OptionFailure, string> = {
 
 /** Reads and validates every option of a command, without any request. */
 export function parseOptions(
-  incoming: Pick<IncomingCommand, "name" | "readOption">,
+  commandName: string,
+  incoming: Pick<IncomingSlashCommand, "readOption">,
   options: OptionsList,
 ): Result<Record<string, unknown>, ArcscordError<"COMMAND_OPTION_PARSING_FAILED">> {
   const values: Record<string, unknown> = {};
@@ -30,8 +31,8 @@ export function parseOptions(
       // The value comes from a user, so it stays out of the error.
       return error(new ArcscordError({
         code: "COMMAND_OPTION_PARSING_FAILED",
-        message: `Option "${name}" of command "${incoming.name}" ${failureMessages[failure]}`,
-        metadata: { commandName: incoming.name, optionName: name, optionType: option.type, reason: failure },
+        message: `Option "${name}" of command "${commandName}" ${failureMessages[failure]}`,
+        metadata: { commandName, optionName: name, optionType: option.type, reason: failure },
       }));
     }
     values[name] = value;
@@ -41,7 +42,7 @@ export function parseOptions(
 }
 
 function parseOption(
-  incoming: Pick<IncomingCommand, "readOption">,
+  incoming: Pick<IncomingSlashCommand, "readOption">,
   name: string,
   option: Option,
 ): Result<unknown, OptionFailure> {

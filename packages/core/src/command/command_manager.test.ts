@@ -1,10 +1,10 @@
-import type { IncomingCommand, InteractionResponder, OptionReading } from "../interaction";
+import type { IncomingAutocomplete, IncomingCommand, InteractionResponder, OptionReading } from "../interaction";
 import type { ArcModel } from "../model";
 import type { OptionsList } from "./option.type";
 import { error } from "@arcscord/error";
 import { MessageFlags } from "discord-api-types/v10";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { App, ArcLogger, ArcscordError, Client, CommandMiddleware, createCommandFactory } from "..";
+import { App, ArcLogger, ArcscordError, Client, CommandMiddleware, createCommandFactory, createSubCommandFactory } from "..";
 import { createFakeTransport } from "../testing";
 import { CommandManager } from "./command_manager.class";
 
@@ -17,11 +17,20 @@ type TestModel = Omit<ArcModel, "command" | "event" | "id"> & {
     reply: { content?: string; flags?: number };
     editReply: { content?: string };
   };
-  event: { name: string; command?: string; guildId?: string; options?: Record<string, OptionReading> };
+  event: {
+    name: string;
+    /** Name, followed by its group and subcommand if any: `mod config set`. */
+    command?: string;
+    type?: "autocomplete" | "message" | "slash" | "user";
+    focused?: { name: string; value: string };
+    guildId?: string;
+    options?: Record<string, OptionReading>;
+  };
 };
 
 const TOKEN = "private-interaction-token";
 const createCommand = createCommandFactory<TestModel>("test");
+const createSubCommand = createSubCommandFactory<TestModel>("test");
 
 class Step extends CommandMiddleware<TestModel> {
   constructor(readonly name: string, readonly run: CommandMiddleware<TestModel>["run"]) {
@@ -55,22 +64,51 @@ function createResponder(): InteractionResponder<TestModel> {
   };
 }
 
-function readCommand(event: TestModel["event"]): IncomingCommand<TestModel> | undefined {
-  return event.command === undefined
-    ? undefined
-    : {
-        name: event.command,
-        interactionId: "100",
-        interaction: { token: TOKEN },
-        user: { id: "7" },
-        userId: "7",
-        guildId: event.guildId ?? null,
-        channelId: "5",
-        locale: "fr",
-        context: { extra: "from the adapter" },
-        responder: createResponder(),
-        readOption: name => event.options?.[name] ?? { status: "missing" },
+function readInteraction(event: TestModel["event"]): IncomingAutocomplete<TestModel> | IncomingCommand<TestModel> | undefined {
+  if (event.command === undefined) {
+    return undefined;
+  }
+  const { type = "slash" } = event;
+  const isMenu = type === "user" || type === "message";
+  const [name, ...path] = isMenu ? [event.command] : event.command.split(" ");
+  const base = {
+    name: name!,
+    interactionId: "100",
+    interaction: { token: TOKEN },
+    user: { id: "7" },
+    userId: "7",
+    guildId: event.guildId ?? null,
+    channelId: "5",
+    locale: "fr",
+    context: { extra: "from the adapter" },
+  } as const;
+  const options = {
+    subCommand: path.at(-1),
+    subCommandGroup: path.length > 1 ? path[0] : undefined,
+    readOption: (option: string): OptionReading => event.options?.[option] ?? { status: "missing" },
+  };
+  const responder = createResponder();
+  switch (type) {
+    case "autocomplete":
+      return {
+        ...base,
+        ...options,
+        type,
+        focused: event.focused!,
+        sendChoices: async (choices) => {
+          sent.push(["sendChoices", choices]);
+          if (failing.sendChoices) {
+            throw failing.sendChoices;
+          }
+        },
       };
+    case "user":
+      return { ...base, type, responder, targetUser: { id: "8" }, targetMember: null };
+    case "message":
+      return { ...base, type, responder, targetMessage: { id: "9" } };
+    default:
+      return { ...base, ...options, type, responder };
+  }
 }
 
 const client = new Client<TestModel>({ transport: createFakeTransport<TestModel>({ modelId: "test", native: {} }) });
@@ -90,7 +128,7 @@ beforeEach(() => {
   logs = [];
   failing = {};
   manager = new CommandManager<TestModel>({
-    adapter: { readCommand },
+    adapter: { readInteraction },
     modelId: "test",
     logger: new ArcLogger("test", line => logs.push(String(line)), { level: "trace", format: "json" }),
   });
@@ -100,6 +138,8 @@ const base = { name: "ping", description: "Ping" };
 
 describe("load", () => {
   const run = (): void => {};
+  const sub = createSubCommand({ name: "sub", description: "d", run });
+  const string = { type: "string", description: "d" } as const;
 
   it("adds nothing when one command is invalid", async () => {
     const [err] = manager.load([
@@ -122,32 +162,95 @@ describe("load", () => {
     expect(manager.load([foreign])[0]?.metadata.rule).toBe("model-mismatch");
   });
 
-  it("refuses the surfaces which it cannot run yet", () => {
-    const user = { name: "Avatar" };
-    for (const command of [
-      createCommand({ user, run }),
-      createCommand({ ...base, user, run }),
-      createCommand({ ...base, subCommands: [] }),
-    ]) {
-      expect(manager.load([command])[0]?.metadata.rule).toBe("surface-unsupported");
+  it("refuses a handler without an option to complete", () => {
+    for (const name of ["a", "b", "toString"]) {
+      const options: OptionsList = { a: string };
+      const command = createCommand({ ...base, options, autocomplete: { [name]: () => {} }, run });
+      expect(manager.load([command])[0]?.metadata).toMatchObject({ rule: "autocomplete-option-required", optionName: name });
     }
+  });
+
+  it("keeps the names of each surface apart", () => {
+    load(createCommand({ ...base, user: { name: "ping" }, message: { name: "ping" }, run }));
+    for (const command of [
+      createCommand({ ...base, run }),
+      createCommand({ user: { name: "ping" }, run }),
+      createCommand({ ...base, name: "other", message: { name: "ping" }, run }),
+    ]) {
+      expect(manager.load([command])[0]?.metadata.rule).toBe("command-name-unique");
+    }
+    // Nothing of the last command was added.
+    load(createCommand({ ...base, name: "other", run }));
+  });
+
+  it("checks the names of menus, which accept spaces and uppercase", () => {
+    load(createCommand({ user: { name: "Show Avatar" }, run }));
+    for (const name of ["", "  ", "a".repeat(33)]) {
+      expect(manager.load([createCommand({ message: { name }, run })])[0]?.metadata.rule).toBe("menu-name-invalid");
+    }
+    expect(manager.load([{ modelId: "test", run } as never])[0]?.metadata.rule).toBe("surface-missing");
+  });
+
+  const foreignSub = createSubCommandFactory<TestModel>("other" as "test")({ name: "sub", description: "d", run });
+  it.each<[string, string | undefined, Parameters<typeof createCommand>[0] | object]>([
+    ["subcommand-count", undefined, { subCommands: [] }],
+    ["subcommand-count", "group", { subCommandGroups: { group: { description: "d", subCommands: [] } } }],
+    ["subcommand-name-unique", undefined, { subCommands: [sub, sub] }],
+    ["subcommand-name-unique", undefined, { subCommands: [sub], subCommandGroups: { sub: { description: "d", subCommands: [sub] } } }],
+    ["command-name-invalid", "A b", { subCommandGroups: { "A b": { description: "d", subCommands: [sub] } } }],
+    ["command-description-invalid", "group", { subCommandGroups: { group: { description: "", subCommands: [sub] } } }],
+    ["model-mismatch", "sub", { subCommands: [foreignSub] }],
+    ["option-description-invalid", "group sub", {
+      subCommandGroups: { group: { description: "d", subCommands: [{ ...sub, options: { a: { type: "string", description: "" } } }] } },
+    }],
+  ])("refuses subcommands breaking %s at %s", (rule, path, children) => {
+    const [err] = manager.load([createCommand({ ...base, ...children } as never)]);
+    expect(err?.metadata).toMatchObject({ rule, commandName: "ping" });
+    expect(err?.metadata.path).toBe(path);
   });
 
   it("accepts names in any alphabet", () => {
     load(createCommand({ ...base, name: "été-2", run }), createCommand({ ...base, name: "ピング", run }));
   });
 
-  const string = { type: "string", description: "d" } as const;
   it.each<[string, OptionsList]>([
     ["option-name-invalid", { "a b": string }],
     ["option-type-unknown", { a: { ...string, type: "toString" as "string" } }],
     ["option-description-invalid", { a: { ...string, description: "" } }],
-    ["autocomplete-unsupported", { a: { ...string, autocomplete: true } }],
+    ["autocomplete-handler-required", { a: { ...string, autocomplete: true } }],
+    ["autocomplete-type", { a: { type: "user", description: "d", autocomplete: true as never } }],
+    ["autocomplete-choices", { a: { ...string, autocomplete: true, choices: ["a"] as never } }],
     ["option-order", { a: string, b: { ...string, required: true } }],
     ["option-count", Object.fromEntries(Array.from({ length: 26 }, (_, index) => [`o${index}`, string]))],
     ["choice-count", { a: { ...string, choices: Array.from({ length: 26 }, (_, index) => `c${index}`) } }],
+    ["choice-name-invalid", { a: { ...string, choices: { "": "a" } } }],
+    ["choice-value-length", { a: { ...string, choices: { A: "a".repeat(101) } } }],
   ])("refuses options breaking %s", (rule, options) => {
     expect(manager.load([createCommand({ ...base, options, run })])[0]?.metadata.rule).toBe(rule);
+  });
+
+  it("applies the same rules to translations", () => {
+    const long = "a".repeat(101);
+    const cases: [rule: string, definition: object][] = [
+      ["command-name-invalid", { nameLocalizations: { fr: "Pas Valide" } }],
+      ["command-description-invalid", { descriptionLocalizations: { fr: long } }],
+      ["menu-name-invalid", { user: { name: "Menu", nameLocalizations: { fr: "" } }, run }],
+      ["option-name-invalid", { options: { a: { ...string, nameLocalizations: { fr: "Majuscule" } } }, run }],
+      ["option-description-invalid", { options: { a: { ...string, descriptionLocalizations: { fr: "" } } }, run }],
+      ["choice-name-invalid", { options: { a: { ...string, choices: [{ name: "A", nameLocalizations: { fr: long }, value: "a" }] } }, run }],
+    ];
+    for (const [rule, definition] of cases) {
+      const [err] = manager.load([createCommand({ ...base, run, ...definition } as never)]);
+      expect(err?.metadata).toMatchObject({ rule, locale: "fr" });
+      expect(err?.message).toContain("\"fr\" translation");
+    }
+
+    const group = { description: "d", nameLocalizations: { fr: "Pas Valide" }, subCommands: [sub] };
+    expect(manager.load([createCommand({ ...base, subCommandGroups: { group } })])[0]?.metadata)
+      .toMatchObject({ rule: "command-name-invalid", locale: "fr", path: "group" });
+    expect(manager.load([createCommand({ ...base, nameLocalizations: { french: "ok" } as never, run })])[0]?.metadata)
+      .toMatchObject({ rule: "locale-unknown", locale: "french" });
+    load(createCommand({ ...base, nameLocalizations: { "fr": "été", "de": null, "pt-BR": undefined }, run }));
   });
 
   it("refuses two middlewares with the same name", () => {
@@ -240,6 +343,184 @@ describe("handle", () => {
     expect(run).not.toHaveBeenCalled();
     expect(sent).toHaveLength(1);
     expect(logs.join()).toContain("INTERACTION_OPERATION_FAILED");
+  });
+});
+
+describe("menus", () => {
+  it("gives its target to the command of each surface", async () => {
+    const run = vi.fn(ctx => void calls.push(ctx.type));
+    load(createCommand({ ...base, user: { name: "User Menu" }, message: { name: "Message Menu" }, run }));
+
+    await handle("ping");
+    await handle("User Menu", { type: "user", guildId: "9" });
+    await handle("Message Menu", { type: "message" });
+    expect(calls).toEqual(["slash", "user", "message"]);
+    const [slash, user, message] = run.mock.calls.map(([ctx]) => ctx);
+    expect(slash).toHaveProperty("options", {});
+    expect(user).toMatchObject({ targetUser: { id: "8" }, targetMember: null, extra: "from the adapter", guildId: "9" });
+    expect(user).not.toHaveProperty("options");
+    expect(message).toMatchObject({ targetMessage: { id: "9" } });
+  });
+
+  it("shares the defer and the middlewares, without reading the options", async () => {
+    load(createCommand({
+      ...base,
+      options: { size: { type: "integer", description: "d", required: true } },
+      user: { name: "Menu" },
+      defer: true,
+      use: [new Step("a", (ctx) => {
+        calls.push(`middleware ${ctx.type}`);
+        return { status: "next", value: 1 };
+      })],
+      run: ctx => ctx.editReply(`${ctx.type} ${ctx.additional.a}`),
+    }));
+    await handle("Menu", { type: "user" });
+    expect(calls).toEqual(["middleware user"]);
+    expect(sent).toEqual([["deferReply", {}], ["editReply", { content: "user 1" }]]);
+  });
+
+  it("does not confuse surfaces with the same name", async () => {
+    const run = vi.fn();
+    load(createCommand({ user: { name: "ping" }, run }));
+    await handle("ping");
+    await handle("ping", { type: "message" });
+    expect(run).not.toHaveBeenCalled();
+    expect(logs.join().match(/COMMAND_NOT_FOUND/g)?.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("subcommands", () => {
+  const note = { note: { type: "string", description: "d", required: true } } as const;
+
+  beforeEach(() => {
+    const create = (label: string) => createSubCommand({
+      name: "set",
+      description: "d",
+      options: note,
+      run: (ctx) => { calls.push(`${label} ${ctx.options.note}`); },
+    });
+    load(createCommand({
+      ...base,
+      name: "mod",
+      subCommands: [create("direct")],
+      subCommandGroups: { config: { description: "d", subCommands: [create("grouped")] } },
+    }), createCommand({ ...base, run: () => { calls.push("ping"); } }));
+  });
+
+  it("runs the subcommand of the right level", async () => {
+    const options = { note: { status: "found", value: "a" } } as const;
+    await handle("mod set", { options });
+    await handle("mod config set", { options });
+    expect(calls).toEqual(["direct a", "grouped a"]);
+    expect(logs.join()).toContain("mod config set");
+  });
+
+  it("names the subcommand in option errors", async () => {
+    await handle("mod config set");
+    expect(calls).toEqual([]);
+    expect(logs.join()).toContain("of command \\\"mod config set\\\" is required");
+  });
+
+  it.each(["mod", "mod missing", "mod missing set", "mod toString set", "mod config missing", "ping set"])("reports the unknown command %s", async (name) => {
+    await handle(name);
+    expect(calls).toEqual([]);
+    expect(sent).toHaveLength(1);
+    expect(logs.join()).toContain("COMMAND_NOT_FOUND");
+  });
+});
+
+describe("autocomplete", () => {
+  const suggested = { type: "string", description: "d", autocomplete: true } as const;
+  const focused = { name: "anime", value: "nar" };
+
+  it("gives the typed text and the other simple options, then sends the choices", async () => {
+    const run = vi.fn();
+    const middleware = vi.fn();
+    load(createCommand({
+      ...base,
+      defer: true,
+      use: [new Step("guard", middleware)],
+      options: {
+        anime: suggested,
+        episode: { type: "integer", description: "d", max_value: 3 },
+        exact: { type: "boolean", description: "d" },
+        author: { type: "user", description: "d" },
+      },
+      autocomplete: {
+        anime: async (ctx) => {
+          expect(ctx).toMatchObject({ name: "anime", value: "nar", extra: "from the adapter", user: { id: "7" }, client });
+          // Not validated, and without the user.
+          expect(ctx.options).toEqual({ episode: 99 });
+          expect(ctx).not.toHaveProperty("reply");
+          expect(await ctx.sendChoices(["Naruto", { name: "B", nameLocalizations: { fr: "C" }, value: "b" }])).toEqual([null, true]);
+        },
+      },
+      run,
+    }));
+
+    expect(await handle("ping", {
+      type: "autocomplete",
+      focused,
+      options: {
+        anime: { status: "found", value: "nar" },
+        episode: { status: "found", value: 99 },
+        author: { status: "found", value: { id: "1" } },
+      },
+    })).toBe(true);
+    expect(sent).toEqual([["sendChoices", [
+      { name: "Naruto", value: "Naruto" },
+      { name: "B", nameLocalizations: { fr: "C" }, value: "b" },
+    ]]]);
+    expect(run).not.toHaveBeenCalled();
+    expect(middleware).not.toHaveBeenCalled();
+    expect(logs.join()).toContain("autocomplete success");
+  });
+
+  it("finds the handler of a subcommand", async () => {
+    load(createCommand({
+      ...base,
+      subCommands: [createSubCommand({
+        name: "sub",
+        description: "d",
+        options: { anime: suggested },
+        autocomplete: { anime: ctx => ctx.sendChoices({ [ctx.value]: "v" }) },
+        run: () => {},
+      })],
+    }));
+    await handle("ping sub", { type: "autocomplete", focused });
+    expect(sent).toEqual([["sendChoices", [{ name: "nar", value: "v" }]]]);
+  });
+
+  it("refuses more than 25 choices without sending them", async () => {
+    load(createCommand({
+      ...base,
+      options: { anime: suggested },
+      autocomplete: { anime: ctx => ctx.sendChoices(Array.from({ length: 26 }, (_, index) => `${index}`)) },
+      run: () => {},
+    }));
+    await handle("ping", { type: "autocomplete", focused });
+    expect(sent).toEqual([]);
+    expect(logs.join()).toContain("up to 25 choices, received 26");
+  });
+
+  it("only logs failures, without the typed text nor the token", async () => {
+    const url = `https://proxy.local/api/v10/interactions/100/${TOKEN}/callback`;
+    failing.sendChoices = Object.assign(new Error(`Unknown interaction: POST ${url}`), { url });
+    load(
+      createCommand({ ...base, name: "refused", options: { anime: suggested }, autocomplete: { anime: ctx => ctx.sendChoices([]) }, run: () => {} }),
+      createCommand({ ...base, name: "thrown", options: { anime: suggested }, autocomplete: { anime: () => { throw new Error("broken handler"); } }, run: () => {} }),
+      createCommand({ ...base, name: "none", run: () => {} }),
+    );
+    for (const name of ["refused", "thrown", "none", "missing"]) {
+      expect(await handle(name, { type: "autocomplete", focused: { name: "anime", value: "typed text" } })).toBe(true);
+    }
+    expect(sent).toEqual([["sendChoices", []]]);
+    const text = logs.join();
+    for (const expected of ["INTERACTION_OPERATION_FAILED", "broken handler", "AUTOCOMPLETE_HANDLER_NOT_FOUND", "COMMAND_NOT_FOUND"]) {
+      expect(text).toContain(expected);
+    }
+    expect(text).not.toContain("typed text");
+    expect(text).not.toContain(TOKEN);
   });
 });
 

@@ -1,6 +1,7 @@
 /** Stable public error codes emitted by the Arcscord core. */
 export const arcscordErrorCodes = {
   AppStateInvalid: "APP_STATE_INVALID",
+  AutocompleteHandlerNotFound: "AUTOCOMPLETE_HANDLER_NOT_FOUND",
   ClientAlreadyAttached: "CLIENT_ALREADY_ATTACHED",
   ClientConfigInvalid: "CLIENT_CONFIG_INVALID",
   ClientNameDuplicate: "CLIENT_NAME_DUPLICATE",
@@ -22,6 +23,7 @@ export type ArcscordErrorCode = typeof arcscordErrorCodes[keyof typeof arcscordE
 /** Code-specific structured metadata carried by an `ArcscordError`. */
 export type ArcscordErrorMetadata = {
   APP_STATE_INVALID: { operation: "start"; reason: "stopped" };
+  AUTOCOMPLETE_HANDLER_NOT_FOUND: { commandName: string; optionName: string };
   CLIENT_ALREADY_ATTACHED: { clientName: string };
   CLIENT_CONFIG_INVALID: {
     clientName: string;
@@ -61,6 +63,6 @@ export type ArcscordErrorMetadata = {
   INGRESS_START_FAILED: { reason: "timeout" | "transport"; timeoutMs?: number };
   INGRESS_STOP_FAILED: Record<string, never>;
   INTERACTION_OPERATION_FAILED: {
-    operation: "deferReply" | "editReply" | "fetchReply" | "followUp" | "reply";
+    operation: "deferReply" | "editReply" | "fetchReply" | "followUp" | "reply" | "sendChoices";
   };
 };

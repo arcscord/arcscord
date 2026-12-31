@@ -7,7 +7,7 @@ import { ApiResponder } from "./interaction_responder.class";
 
 /** Reads interactions from Discord API data, and answers them with the REST client. */
 export const interactionAdapter: InteractionAdapter<ApiModel> = {
-  readCommand: ({ data: interaction }, client) => {
+  readInteraction: ({ data: interaction }, client) => {
     if (!isSlashCommand(interaction)) {
       return undefined;
     }
@@ -16,6 +16,7 @@ export const interactionAdapter: InteractionAdapter<ApiModel> = {
     const user = member?.user ?? interaction.user!;
 
     return {
+      type: "slash",
       name: interaction.data.name,
       interactionId: interaction.id,
       interaction,

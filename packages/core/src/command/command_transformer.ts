@@ -1,22 +1,26 @@
 import type {
   APIApplicationCommandBasicOption,
-  RESTPostAPIChatInputApplicationCommandsJSONBody,
+  APIApplicationCommandSubcommandGroupOption,
+  APIApplicationCommandSubcommandOption,
+  RESTPostAPIApplicationCommandsJSONBody,
+  RESTPostAPIContextMenuApplicationCommandsJSONBody,
 } from "discord-api-types/v10";
-import type { AnyCommand } from "./command.type";
-import type { PermissionName, SlashCommandDefinition } from "./command_definition.type";
-import type { Choices, Option } from "./option.type";
-import { ApplicationCommandType, PermissionFlagsBits } from "discord-api-types/v10";
+import type { AnyCommand, AnySubCommand, ParentCommand } from "./command.type";
+import type { BaseCommandDefinition, PermissionName, SlashParentDefinition } from "./command_definition.type";
+import type { Choices, Option, OptionsList } from "./option.type";
+import { ApplicationCommandOptionType, ApplicationCommandType, PermissionFlagsBits } from "discord-api-types/v10";
 import {
   commandContexts,
   commandIntegrationTypes,
   commandOptionTypes,
   guildChannelTypes,
 } from "./command.enum";
-import { getCommandName, isRunnable } from "./command_validation";
+import { isParentCommand } from "./command_validation";
 import { normalizeChoices } from "./option_parser";
 
 /**
- * Converts commands to the format of the Discord API, to publish them.
+ * Converts commands to the format of the Discord API, to publish them. A
+ * command gives one entry for each of its surfaces.
  *
  * @example
  * ```ts
@@ -27,28 +31,67 @@ import { normalizeChoices } from "./option_parser";
  * });
  * ```
  */
-export function commandsToJSON(commands: readonly AnyCommand<any>[]): RESTPostAPIChatInputApplicationCommandsJSONBody[] {
-  return commands.map((command) => {
-    if (!isRunnable(command)) {
-      throw new TypeError(`Command "${getCommandName(command)}" uses a menu or subcommands, which cannot be converted yet`);
+export function commandsToJSON(commands: readonly AnyCommand<any>[]): RESTPostAPIApplicationCommandsJSONBody[] {
+  return commands.flatMap((command) => {
+    const { message, slash, user } = command;
+    const surfaces: RESTPostAPIApplicationCommandsJSONBody[] = [];
+    if (slash) {
+      surfaces.push({
+        ...definitionToJSON(slash),
+        ...descriptionToJSON(slash),
+        type: ApplicationCommandType.ChatInput,
+        options: isParentCommand(command) ? childrenToJSON(command) : optionsToJSON(command.slash?.options),
+      });
     }
-    return slashToJSON(command.slash);
+    if (user) {
+      surfaces.push({ ...definitionToJSON(user), type: ApplicationCommandType.User });
+    }
+    if (message) {
+      surfaces.push({ ...definitionToJSON(message), type: ApplicationCommandType.Message });
+    }
+    return surfaces;
   });
 }
 
-function slashToJSON(slash: SlashCommandDefinition): RESTPostAPIChatInputApplicationCommandsJSONBody {
+function definitionToJSON(definition: BaseCommandDefinition): Omit<RESTPostAPIContextMenuApplicationCommandsJSONBody, "type"> {
   return {
-    type: ApplicationCommandType.ChatInput,
-    name: slash.name,
-    name_localizations: slash.nameLocalizations,
-    description: slash.description,
-    description_localizations: slash.descriptionLocalizations,
-    default_member_permissions: slash.defaultMemberPermissions && permissionsToJSON(slash.defaultMemberPermissions),
-    nsfw: slash.nsfw,
-    contexts: slash.contexts?.map(context => commandContexts[context]),
-    integration_types: slash.integrationTypes?.map(type => commandIntegrationTypes[type]),
-    options: slash.options && Object.entries(slash.options).map(([name, option]) => optionToJSON(name, option)),
+    name: definition.name,
+    name_localizations: definition.nameLocalizations,
+    default_member_permissions: definition.defaultMemberPermissions && permissionsToJSON(definition.defaultMemberPermissions),
+    nsfw: definition.nsfw,
+    contexts: definition.contexts?.map(context => commandContexts[context]),
+    integration_types: definition.integrationTypes?.map(type => commandIntegrationTypes[type]),
   };
+}
+
+function descriptionToJSON({ description, descriptionLocalizations }: Pick<SlashParentDefinition, "description" | "descriptionLocalizations">): Pick<APIApplicationCommandSubcommandOption, "description" | "description_localizations"> {
+  return { description, description_localizations: descriptionLocalizations };
+}
+
+function childrenToJSON({ subCommandGroups, subCommands }: ParentCommand<any>): APIApplicationCommandSubcommandOption[] | APIApplicationCommandSubcommandGroupOption[] {
+  const groups = Object.entries(subCommandGroups ?? {}).map(([name, group]): APIApplicationCommandSubcommandGroupOption => ({
+    ...descriptionToJSON(group),
+    type: ApplicationCommandOptionType.SubcommandGroup,
+    name,
+    name_localizations: group.nameLocalizations,
+    options: group.subCommands.map(subCommandToJSON),
+  }));
+  // Discord accepts both kinds together, but the API types do not.
+  return [...(subCommands ?? []).map(subCommandToJSON), ...groups] as APIApplicationCommandSubcommandOption[];
+}
+
+function subCommandToJSON(subCommand: AnySubCommand<any>): APIApplicationCommandSubcommandOption {
+  return {
+    ...descriptionToJSON(subCommand),
+    type: ApplicationCommandOptionType.Subcommand,
+    name: subCommand.name,
+    name_localizations: subCommand.nameLocalizations,
+    options: optionsToJSON(subCommand.options),
+  };
+}
+
+function optionsToJSON(options: OptionsList | undefined): APIApplicationCommandBasicOption[] | undefined {
+  return options && Object.entries(options).map(([name, option]) => optionToJSON(name, option));
 }
 
 function permissionsToJSON(permissions: PermissionName | readonly PermissionName[]): string {

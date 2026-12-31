@@ -1,6 +1,6 @@
-import type { LocaleString } from "discord-api-types/v10";
+import type { Locale } from "discord-api-types/v10";
 import type { Client } from "../client";
-import type { CommandOptionType, DeferReplyOptions } from "../command";
+import type { CommandOptionType, DeferReplyOptions, NamedChoice } from "../command";
 import type { ArcModel } from "../model";
 
 /** Option of a received command, as read by an adapter. */
@@ -31,24 +31,68 @@ export type InteractionResponder<Model extends ArcModel = ArcModel> = {
   fetchReply: () => Promise<Model["entities"]["message"]>;
 };
 
-/** Slash command received by a client, as read by an adapter. */
-export type IncomingCommand<Model extends ArcModel = ArcModel> = {
+type IncomingBase<Model extends ArcModel, Interaction> = {
+  /** Name of the command, without its subcommand. */
   readonly name: string;
   readonly interactionId: string;
-  readonly interaction: Model["command"]["interactions"]["slash"];
+  readonly interaction: Interaction;
   readonly user: Model["entities"]["user"];
   readonly userId: string;
   readonly guildId: string | null;
   readonly channelId: string;
-  readonly locale: LocaleString;
+  readonly locale: `${Locale}`;
   /** Context members specific to the adapter. */
   readonly context: Model["command"]["context"];
-  readonly responder: InteractionResponder<Model>;
+};
+
+/** Options of a slash command. */
+type IncomingOptions = {
+  readonly subCommandGroup?: string;
+  readonly subCommand?: string;
+  /** Reads an option of the subcommand when there is one, otherwise of the command. */
   readOption: (name: string, type: CommandOptionType) => OptionReading;
 };
 
+/** Slash command received by a client, as read by an adapter. */
+export type IncomingSlashCommand<Model extends ArcModel = ArcModel>
+  = IncomingBase<Model, Model["command"]["interactions"]["slash"]> & IncomingOptions & {
+    readonly type: "slash";
+    readonly responder: InteractionResponder<Model>;
+  };
+
+/** Command picked in the menu of a user. */
+export type IncomingUserCommand<Model extends ArcModel = ArcModel>
+  = IncomingBase<Model, Model["command"]["interactions"]["user"]> & {
+    readonly type: "user";
+    readonly responder: InteractionResponder<Model>;
+    readonly targetUser: Model["entities"]["user"];
+    readonly targetMember: Model["entities"]["member"] | null;
+  };
+
+/** Command picked in the menu of a message. */
+export type IncomingMessageCommand<Model extends ArcModel = ArcModel>
+  = IncomingBase<Model, Model["command"]["interactions"]["message"]> & {
+    readonly type: "message";
+    readonly responder: InteractionResponder<Model>;
+    readonly targetMessage: Model["entities"]["message"];
+  };
+
+/** Command to run, whatever its surface. */
+export type IncomingCommand<Model extends ArcModel = ArcModel>
+  = IncomingMessageCommand<Model> | IncomingSlashCommand<Model> | IncomingUserCommand<Model>;
+
+/** Request for suggestions while a user fills an option. */
+export type IncomingAutocomplete<Model extends ArcModel = ArcModel>
+  = IncomingBase<Model, Model["command"]["interactions"]["autocomplete"]> & IncomingOptions & {
+    readonly type: "autocomplete";
+    /** Option being filled, with the text typed so far. */
+    readonly focused: { readonly name: string; readonly value: string };
+    /** Rejects when it fails, like the operations of a responder. */
+    sendChoices: (choices: readonly NamedChoice<number | string>[]) => Promise<unknown>;
+  };
+
 /** Everything the core needs from an adapter to run commands. */
 export type InteractionAdapter<Model extends ArcModel = ArcModel> = {
-  /** Returns `undefined` when the event is not a slash command. */
-  readCommand: (event: Model["event"], client: Client<Model>) => IncomingCommand<Model> | undefined;
+  /** Returns `undefined` when the event is not about a command. */
+  readInteraction: (event: Model["event"], client: Client<Model>) => IncomingAutocomplete<Model> | IncomingCommand<Model> | undefined;
 };

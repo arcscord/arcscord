@@ -11,6 +11,7 @@ export type {
   DeferMode,
   MenuCommand,
   ParentCommand,
+  RunnableCommand,
   SlashCommand,
   SubCommand,
   SubCommandGroups,
