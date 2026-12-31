@@ -25,6 +25,11 @@ describe("createClient", () => {
     expect(() => createClient({ token: "token", intents: [], shardCount, shards } as CreateClientOptions)).toThrow(TypeError);
   });
 
+  it("accepts an undefined total of shards", () => {
+    const client = createClient({ token: "token", intents: [], shardCount: undefined });
+    expect(client.native.options.shardCount).toBe(1);
+  });
+
   it("sends REST requests before the connection", async () => {
     const makeRequest = vi.fn(async (_url: string, _init: { headers?: unknown }) => Response.json({ id: "1" }) as never);
     const client = createClient({ token: "Bot token", intents: [], rest: { makeRequest } });

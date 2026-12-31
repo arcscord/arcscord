@@ -67,6 +67,10 @@ export function createClient(options: CreateClientOptions): Client<DiscordJsMode
   }
   const { shardCount, shards } = discordOptions;
   assertSharding(shardCount, shards === "auto" ? undefined : typeof shards === "number" ? [shards] : shards);
+  if (shardCount === undefined) {
+    // Discord.js refuses an explicit undefined.
+    delete discordOptions.shardCount;
+  }
 
   return new Client({
     applicationId,
