@@ -9,6 +9,18 @@ export function shardGuildId(shardId: number, shardCount: number): string {
   return String(BigInt(shardId + shardCount) << 22n);
 }
 
+/** Token of every interaction, which must stay out of the logs. */
+export const INTERACTION_TOKEN = "private-interaction-token";
+
+export type FakeRequest = {
+  authorization: string | null;
+  method: string;
+  /** Without the API version, and decoded. */
+  path: string;
+  body?: any;
+  files?: { name: string; content: string }[];
+};
+
 type Session = { applicationId: string; shardId: number; socket: WebSocket };
 
 /**
@@ -17,8 +29,12 @@ type Session = { applicationId: string; shardId: number; socket: WebSocket };
  */
 export class FakeDiscord {
   readonly sessions: Session[] = [];
-  readonly requests: { authorization: string | null; method: string; path: string }[] = [];
+  readonly requests: FakeRequest[] = [];
   readonly payloads: { op: number; d: unknown }[] = [];
+  /** Answers a request instead of the default behaviour, for example with an error. */
+  respond: ((request: FakeRequest) => Response | undefined) | undefined;
+  /** IDs of the interactions which received their first answer. */
+  private readonly answered = new Set<string>();
   /** Close code sent instead of READY. */
   refuseWith: number | undefined;
   /** Never answers identify when enabled. */
@@ -55,18 +71,19 @@ export class FakeDiscord {
   /** Replacement for the `makeRequest` option of `@discordjs/rest`. */
   readonly makeRequest = async (
     url: string,
-    init: { headers?: unknown; method?: string },
+    init: { body?: unknown; headers?: unknown; method?: string },
   ): Promise<never> => {
-    const path = new URL(url).pathname.replace(/^\/api\/v10/, "");
+    const path = decodeURIComponent(new URL(url).pathname.replace(/^\/api\/v10/, ""));
     const authorization = new Headers(init.headers as Record<string, string>).get("authorization");
     const applicationId = this.applications[authorization?.replace("Bot ", "") ?? ""];
-    this.requests.push({
-      authorization,
-      method: init.method ?? "GET",
-      path,
-    });
+    const request = { authorization, method: init.method ?? "GET", path, ...await readBody(init.body) };
+    this.requests.push(request);
     if (path === "/gateway/bot") {
       this.onGatewayRequest?.();
+    }
+    const response = this.respond?.(request) ?? this.answerInteraction(request);
+    if (response) {
+      return response as never;
     }
     const body = path === "/gateway/bot"
       ? {
@@ -78,8 +95,39 @@ export class FakeDiscord {
     return Response.json(body) as never;
   };
 
+  /** Applies the rules of Discord: a single first answer, then messages through the webhook. */
+  private answerInteraction({ body, path }: FakeRequest): Response | undefined {
+    const [, type, id, token] = path.split("/");
+    if (token !== INTERACTION_TOKEN) {
+      return undefined;
+    }
+    if (type === "interactions") {
+      if (this.answered.has(id)) {
+        return Response.json({ code: 40060, message: "Interaction has already been acknowledged." }, { status: 400 });
+      }
+      this.answered.add(id);
+      return new Response(null, { status: 204 });
+    }
+    return this.answered.size === 0
+      ? Response.json({ code: 10015, message: "Unknown Webhook" }, { status: 404 })
+      : Response.json({
+          id: "900",
+          channel_id: "5",
+          type: 0,
+          content: body?.content ?? "",
+          author: { id, username: "bot", discriminator: "0", avatar: null },
+          attachments: [],
+          components: [],
+          embeds: [],
+          mentions: [],
+          mention_roles: [],
+        });
+  }
+
   /** Sends a DM interaction, or a guild one when `guildId` is set, to one shard. */
-  sendInteraction(applicationId: string, { guildId, id = "100", shardId = 0 }: {
+  sendInteraction(applicationId: string, { data, guildId, id = "100", shardId = 0 }: {
+    /** Overrides the command data. */
+    data?: object;
     guildId?: string;
     id?: string;
     shardId?: number;
@@ -98,7 +146,7 @@ export class FakeDiscord {
         id,
         application_id: applicationId,
         type: 2,
-        token: "interaction-token",
+        token: INTERACTION_TOKEN,
         version: 1,
         locale: "fr",
         app_permissions: "0",
@@ -110,7 +158,7 @@ export class FakeDiscord {
         ...(guildId
           ? { guild_id: guildId, member: { user, roles: [], permissions: "0", joined_at: "2026-01-01T00:00:00Z" } }
           : { user }),
-        data: { id: "8", name: "ping", type: 1 },
+        data: { id: "8", name: "ping", type: 1, ...data },
       },
     }));
   }
@@ -181,4 +229,18 @@ export class FakeDiscord {
       socket.send(guild);
     }, shard[0] * this.readyDelayPerShard);
   }
+}
+
+async function readBody(body: unknown): Promise<Pick<FakeRequest, "body" | "files">> {
+  if (typeof body === "string") {
+    return { body: JSON.parse(body) };
+  }
+  if (!(body instanceof FormData)) {
+    return {};
+  }
+  const files = [...body.values()].filter(value => typeof value !== "string");
+  return {
+    body: JSON.parse(String(body.get("payload_json"))),
+    files: await Promise.all(files.map(async file => ({ name: file.name, content: await file.text() }))),
+  };
 }

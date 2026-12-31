@@ -110,7 +110,7 @@ describe.each(adapters)("$modelId transport", ({ create, modelId }) => {
     const client = create({ token: TOKEN_A });
     await client.rest.request({ method: "POST", path: "/interactions/1/abc/callback", auth: false, body: { type: 5 } });
     expect(discord.requests).toEqual([
-      { authorization: null, method: "POST", path: "/interactions/1/abc/callback" },
+      { authorization: null, method: "POST", path: "/interactions/1/abc/callback", body: { type: 5 } },
     ]);
   });
 
