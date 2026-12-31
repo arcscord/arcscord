@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "isolatedDeclarations": true,
+    "lib": [
+      "ES2024",
+      "dom"
+    ],
+    "types": [
+      "node"
+    ]
+  }
+}

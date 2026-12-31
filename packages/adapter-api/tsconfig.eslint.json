@@ -1,0 +1,21 @@
+{
+  "extends": "../../tsconfig.eslint.json",
+  "compilerOptions": {
+    "paths": {
+      "@arcscord/core": [
+        "../core/src/index.ts"
+      ],
+      "@arcscord/core/testing": [
+        "../core/src/testing/index.ts"
+      ],
+      "@arcscord/error": [
+        "../error/src/index.ts"
+      ]
+    }
+  },
+  "include": [
+    "src",
+    "tsdown.config.mts",
+    "vitest.config.mts"
+  ]
+}
