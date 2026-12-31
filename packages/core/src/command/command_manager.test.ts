@@ -304,7 +304,7 @@ describe("failures", () => {
 
   it("does not insist when Discord refuses the answers, and hides the interaction token", async () => {
     const url = `https://proxy.local/api/v10/interactions/100/${TOKEN}/callback`;
-    const cause = Object.assign(new Error(`Unknown interaction: POST ${url}`), { url });
+    const cause = Object.assign(new Error(`Unknown interaction: POST ${url}`), { url, majorParameter: `100/${TOKEN}` });
     failing.reply = cause;
     let result: unknown;
     load(createCommand({
@@ -321,6 +321,7 @@ describe("failures", () => {
     expect(result).toMatchObject({ code: "INTERACTION_OPERATION_FAILED", metadata: { operation: "reply" }, cause });
     expect((result as Error).message).not.toContain(TOKEN);
     expect(cause.url).toBe("https://proxy.local/api/v10/interactions/100/[redacted]/callback");
+    expect(cause.majorParameter).toBe("100/[redacted]");
     expect(logs.join()).not.toContain(TOKEN);
   });
 });

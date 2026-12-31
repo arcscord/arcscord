@@ -15,7 +15,7 @@ export async function runOperation<Value>(
     return ok(await run());
   }
   catch (cause) {
-    redactUrl(cause);
+    redactToken(cause);
     return error(new ArcscordError({
       code: "INTERACTION_OPERATION_FAILED",
       message: `Interaction operation "${operation}" failed: ${sanitizeLogText(anyToError(cause).message)}`,
@@ -25,9 +25,16 @@ export async function runOperation<Value>(
   }
 }
 
-/** REST errors carry the URL of the request, which contains the interaction token. */
-function redactUrl(cause: unknown): void {
-  if (cause instanceof Error && "url" in cause && typeof cause.url === "string") {
+/** REST errors carry the request, whose URL contains the interaction token. */
+function redactToken(cause: unknown): void {
+  if (!(cause instanceof Error)) {
+    return;
+  }
+  if ("url" in cause && typeof cause.url === "string") {
     Reflect.set(cause, "url", sanitizeLogText(cause.url));
+  }
+  // Rate limit errors also have the "id/token" part of a webhook URL.
+  if ("majorParameter" in cause && typeof cause.majorParameter === "string") {
+    Reflect.set(cause, "majorParameter", cause.majorParameter.replace(/\/.*/, "/[redacted]"));
   }
 }

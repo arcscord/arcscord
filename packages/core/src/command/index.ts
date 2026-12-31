@@ -1,3 +1,4 @@
+export { commandOptionTypes } from "./command.enum";
 export { createCommandFactory } from "./command.func";
 export type { CreateCommand } from "./command.func";
 export type {
