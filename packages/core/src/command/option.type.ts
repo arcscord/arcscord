@@ -17,6 +17,13 @@ type BaseOption = {
   autocomplete?: never;
 };
 
+/** Choice displayed with a name different from its value. */
+export type NamedChoice<Value extends number | string> = {
+  name: string;
+  nameLocalizations?: LocalizationMap;
+  value: Value;
+};
+
 /**
  * Values offered to the user.
  *
@@ -28,7 +35,7 @@ type BaseOption = {
  * ```
  */
 export type Choices<Value extends number | string>
-  = | readonly (Value | { name: string; nameLocalizations?: LocalizationMap; value: Value })[]
+  = | readonly (NamedChoice<Value> | Value)[]
     | { readonly [name: string]: Value };
 
 type StringOption = BaseOption & {

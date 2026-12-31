@@ -11,3 +11,4 @@ export type {
 export { CommandMiddleware, createCommand } from "./command.func";
 export type { DiscordJsCommand } from "./command.func";
 export type { DiscordJsModel, DiscordJsReply } from "./model.type";
+export { commandsToJSON } from "@arcscord/core";

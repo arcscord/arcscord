@@ -16,7 +16,7 @@ const SENSITIVE_KEY_PATTERN = /token|authorization|password|secret|cookie|api[_-
  * Key-based object redaction remains the strongest protection. This textual
  * pass covers the forms most often found in error messages and stack traces:
  * assignments, authorization schemes, credentials in URLs, Discord webhook
- * URLs, and Discord token shapes.
+ * and interaction URLs, and Discord token shapes.
  *
  * @internal
  */
@@ -35,10 +35,8 @@ export function sanitizeLogText(value: string): string {
       /(https?:\/\/)[^/\s:@]+:[^@\s/]+@/gi,
       "$1[redacted]@",
     )
-    .replace(
-      /(https?:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api(?:\/v\d+)?\/webhooks\/\d+\/)[^/?#\s]+/gi,
-      "$1[redacted]",
-    )
+    // Whatever the host, since requests can go through a proxy.
+    .replace(/(\/(?:interactions|webhooks)\/\d+\/)[^/?#\s"']+/gi, "$1[redacted]")
     .replace(/\bmfa\.[\w-]{20,}\b/g, "mfa.[redacted]")
     .replace(
       /\b[\w-]{20,}\.[\w-]{6}\.[\w-]{20,}\b/g,

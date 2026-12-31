@@ -30,10 +30,12 @@ export type {
   FailedCommandMiddleware,
   NextCommandMiddleware,
 } from "./command_middleware";
+export { commandsToJSON } from "./command_transformer";
 export type {
   Choices,
   CommandOptionType,
   GuildChannelType,
+  NamedChoice,
   Option,
   OptionsList,
   OptionValue,
