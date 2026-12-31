@@ -103,6 +103,15 @@
         "*.ts"
       ]
     },
+    "test/live_discord": {
+      "entry": [
+        "src/*.live.ts",
+        "src/relay_process.ts"
+      ],
+      "project": [
+        "src/**/*.ts"
+      ]
+    },
     "test/transport_conformance": {
       "project": [
         "src/**/*.ts"

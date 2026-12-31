@@ -1,0 +1,22 @@
+{
+  "name": "@arcscord/live-discord",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "live": "vitest run",
+    "typecheck": "tsc -p tsconfig.eslint.json"
+  },
+  "devDependencies": {
+    "@arcscord/adapter-api": "workspace:^",
+    "@arcscord/adapter-discordjs": "workspace:^",
+    "@arcscord/core": "workspace:^",
+    "@discordjs/rest": "^2.6.3",
+    "@discordjs/ws": "^2.0.4",
+    "@types/node": "^24.19.5",
+    "discord-api-types": "^0.38.65",
+    "discord.js": "^14.29.0",
+    "typescript": "^6.0.3",
+    "vitest": "4.1.12"
+  }
+}

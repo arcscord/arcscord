@@ -354,6 +354,39 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
+  test/live_discord:
+    devDependencies:
+      '@arcscord/adapter-api':
+        specifier: workspace:^
+        version: link:../../packages/adapter-api
+      '@arcscord/adapter-discordjs':
+        specifier: workspace:^
+        version: link:../../packages/adapter-discordjs
+      '@arcscord/core':
+        specifier: workspace:^
+        version: link:../../packages/core
+      '@discordjs/rest':
+        specifier: ^2.6.3
+        version: 2.6.3
+      '@discordjs/ws':
+        specifier: ^2.0.4
+        version: 2.0.4
+      '@types/node':
+        specifier: ^24.19.5
+        version: 24.19.5
+      discord-api-types:
+        specifier: ^0.38.65
+        version: 0.38.65
+      discord.js:
+        specifier: ^14.29.0
+        version: 14.29.0
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 4.1.12
+        version: 4.1.12(@types/node@24.19.5)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
+
   test/logger_demo:
     dependencies:
       arcscord:
@@ -13817,7 +13850,7 @@ snapshots:
   '@types/react-router@5.1.20':
     dependencies:
       '@types/history': 4.7.11
-      '@types/react': 19.2.17
+      '@types/react': 19.3.4
 
   '@types/react@19.2.17':
     dependencies:

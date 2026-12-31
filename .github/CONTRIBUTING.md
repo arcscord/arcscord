@@ -44,6 +44,7 @@ The default `pnpm lint` script applies fixes. Use `pnpm lint --fix=false` when y
 - `packages/webhooks`: standalone typed Discord Webhook Events handling
 - `website`: documentation site
 - `test/test_bot`: local integration test bot
+- `test/live_discord`: manual checks of the V2 packages against the real Discord API
 
 The former unpublished `@arcscord/cli` prototype was removed from the active workspace. Its history remains available in Git; use `create-arcscord-bot` for project scaffolding.
 
