@@ -33,3 +33,12 @@ export type SlashCommandDefinition<
   descriptionLocalizations?: LocalizationMap;
   options?: Options;
 };
+
+/** Slash command split into subcommands, which carry the options. */
+export type SlashParentDefinition<Name extends string = string> = Omit<SlashCommandDefinition<Name>, "options">;
+
+/** Definition of a subcommand. Permissions belong to its parent command. */
+export type SubCommandDefinition<
+  Name extends string = string,
+  Options extends OptionsList = OptionsList,
+> = Pick<SlashCommandDefinition<Name, Options>, "description" | "descriptionLocalizations" | "name" | "nameLocalizations" | "options">;

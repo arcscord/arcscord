@@ -1,4 +1,4 @@
-import type { RestClient, RestRequest } from "@arcscord/core";
+import type { Option, RestClient, RestRequest } from "@arcscord/core";
 import type { ApiCommand, ApiModel } from ".";
 import { FakeIngress, FakeRest } from "@arcscord/core/testing";
 import { MessageFlags } from "discord-api-types/v10";
@@ -69,7 +69,7 @@ async function readOption(type: keyof typeof types, value: unknown, options: { s
   await receive(createCommand({
     name: "test",
     description: "Test",
-    options: { value: { type, description: "Value" } },
+    options: { value: { type, description: "Value" } as Option },
     run: ctx => run(ctx.options.value),
   }), {
     data: {

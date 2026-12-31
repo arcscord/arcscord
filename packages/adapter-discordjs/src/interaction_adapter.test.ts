@@ -1,3 +1,4 @@
+import type { Option } from "@arcscord/core";
 import type { DiscordJsCommand } from ".";
 import { Buffer } from "node:buffer";
 import { Client as DiscordClient, EmbedBuilder, Message, MessageFlags, Role, TextChannel, User } from "discord.js";
@@ -105,7 +106,7 @@ async function readOption(type: keyof typeof types, received: ReturnType<typeof 
   await receive(createCommand({
     name: "test",
     description: "Test",
-    options: { value: { type, description: "Value" } },
+    options: { value: { type, description: "Value" } as Option },
     run: ctx => run(ctx.options.value),
   }), { ...received, guild });
   return run.mock.calls[0]?.[0];

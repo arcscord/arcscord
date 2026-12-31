@@ -1,6 +1,7 @@
-import type { APIInteractionGuildMember } from "discord-api-types/v10";
+import type { APIInteractionDataResolvedGuildMember, APIInteractionGuildMember } from "discord-api-types/v10";
 import type {
   Attachment,
+  AutocompleteInteraction,
   ChatInputCommandInteraction,
   Client as DiscordClient,
   Guild,
@@ -10,8 +11,10 @@ import type {
   InteractionEditReplyOptions,
   InteractionReplyOptions,
   Message,
+  MessageContextMenuCommandInteraction,
   Role,
   User,
+  UserContextMenuCommandInteraction,
 } from "discord.js";
 
 /** Discord.js reply. Use `ctx.fetchReply()` to get the message. */
@@ -24,13 +27,19 @@ export type DiscordJsModel = {
   entities: {
     attachment: Attachment;
     channel: GuildBasedChannel;
-    member: GuildMember;
+    /** API data when the server is not cached. */
+    member: GuildMember | APIInteractionDataResolvedGuildMember;
     message: Message;
     role: Role;
     user: User;
   };
   command: {
-    interaction: ChatInputCommandInteraction;
+    interactions: {
+      autocomplete: AutocompleteInteraction;
+      message: MessageContextMenuCommandInteraction;
+      slash: ChatInputCommandInteraction;
+      user: UserContextMenuCommandInteraction;
+    };
     context: {
       /** Absent from the cache in some cases, such as a private message. */
       readonly channel: ChatInputCommandInteraction["channel"];

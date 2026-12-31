@@ -13,8 +13,6 @@ type BaseOption = {
   descriptionLocalizations?: LocalizationMap;
   /** @default false */
   required?: boolean;
-  /** Not supported yet: refused rather than ignored. */
-  autocomplete?: never;
 };
 
 /** Choice displayed with a name different from its value. */
@@ -38,16 +36,19 @@ export type Choices<Value extends number | string>
   = | readonly (NamedChoice<Value> | Value)[]
     | { readonly [name: string]: Value };
 
-type StringOption = BaseOption & {
+/** Values are either fixed, or suggested while the user types. */
+type Suggestions<Value extends number | string>
+  = | { choices?: Choices<Value>; autocomplete?: false }
+    | { choices?: undefined; autocomplete: true };
+
+type StringOption = BaseOption & Suggestions<string> & {
   type: "string";
-  choices?: Choices<string>;
   min_length?: number;
   max_length?: number;
 };
 
-type NumberOption = BaseOption & {
+type NumberOption = BaseOption & Suggestions<number> & {
   type: "integer" | "number";
-  choices?: Choices<number>;
   min_value?: number;
   max_value?: number;
 };
@@ -55,10 +56,12 @@ type NumberOption = BaseOption & {
 type ChannelOption = BaseOption & {
   type: "channel";
   channel_types?: readonly GuildChannelType[];
+  autocomplete?: never;
 };
 
 type SimpleOption = BaseOption & {
   type: "attachment" | "boolean" | "mentionable" | "role" | "user";
+  autocomplete?: never;
 };
 
 /** One option of a slash command. */

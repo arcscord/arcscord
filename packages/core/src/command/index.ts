@@ -1,21 +1,32 @@
 export { commandOptionTypes } from "./command.enum";
-export { createCommandFactory } from "./command.func";
-export type { CreateCommand } from "./command.func";
+export { createCommandFactory, createSubCommandFactory } from "./command.func";
+export type { CreateCommand, CreateSubCommand } from "./command.func";
 export type {
   AnyCommand,
-  Command,
+  AnySubCommand,
+  CommandAutocomplete,
   CommandBehavior,
   CommandRunResult,
   CommandRunReturn,
   DeferMode,
+  MenuCommand,
+  ParentCommand,
+  SlashCommand,
+  SubCommand,
+  SubCommandGroups,
 } from "./command.type";
 export type {
+  AutocompleteContext,
   CommandContextBase,
   CommandContextFields,
+  CommandInteractionFields,
+  CommandSurface,
   DeferReplyOptions,
+  MessageCommandContext,
   MiddlewareValues,
   ReplyResult,
   SlashCommandContext,
+  UserCommandContext,
 } from "./command_context.type";
 export type {
   BaseCommandDefinition,
@@ -23,6 +34,8 @@ export type {
   CommandIntegrationType,
   PermissionName,
   SlashCommandDefinition,
+  SlashParentDefinition,
+  SubCommandDefinition,
 } from "./command_definition.type";
 export { CommandMiddleware } from "./command_middleware";
 export type {

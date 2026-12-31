@@ -1,8 +1,8 @@
 import type { NonNullish, Result } from "@arcscord/error";
 import type { ArcModel } from "../model";
 import type { MaybePromise } from "../utils/util.type";
-import type { SlashCommandContext } from "./command_context.type";
-import type { SlashCommandDefinition } from "./command_definition.type";
+import type { AutocompleteContext } from "./command_context.type";
+import type { BaseCommandDefinition, SlashCommandDefinition, SlashParentDefinition, SubCommandDefinition } from "./command_definition.type";
 import type { CommandMiddleware } from "./command_middleware";
 import type { OptionsList } from "./option.type";
 
@@ -21,9 +21,8 @@ export type DeferMode = boolean | "ephemeral";
 
 /** What a command does, apart from its Discord definition. */
 export type CommandBehavior<
-  Model extends ArcModel,
-  Options extends OptionsList,
-  Middlewares extends readonly CommandMiddleware<Model>[],
+  Context,
+  Middlewares extends readonly CommandMiddleware<any>[],
 > = {
   /**
    * Defers the reply before the middlewares run. Answer with `ctx.editReply()`.
@@ -32,27 +31,86 @@ export type CommandBehavior<
   defer?: DeferMode;
   /** Middlewares, run in order before the command. */
   use?: Middlewares;
-  run: (ctx: SlashCommandContext<Model, Options, Middlewares>) => MaybePromise<CommandRunReturn>;
+  run: (ctx: Context) => MaybePromise<CommandRunReturn>;
 };
 
-/** Command created by the `createCommand` function of an adapter. */
-export type Command<
-  Model extends ArcModel,
-  Name extends string,
-  Options extends OptionsList,
-  Middlewares extends readonly CommandMiddleware<Model>[],
-> = CommandBehavior<Model, Options, Middlewares> & {
+type AutocompleteName<Options extends OptionsList> = {
+  [Name in keyof Options]: Options[Name] extends { autocomplete: true } ? Name : never;
+}[keyof Options];
+
+type AutocompleteHandler<Model extends ArcModel, Options extends OptionsList, Name extends keyof Options>
+  = (ctx: AutocompleteContext<Model, Options, Name>) => MaybePromise<CommandRunReturn>;
+
+/** Requires one handler for each option with `autocomplete: true`, and no other. */
+export type CommandAutocomplete<Model extends ArcModel, Options extends OptionsList>
+  = string extends keyof Options
+    // The names are unknown: they are checked when the command is loaded.
+    ? { autocomplete?: { readonly [name: string]: AutocompleteHandler<Model, Options, string> } }
+    : [AutocompleteName<Options>] extends [never]
+        ? { autocomplete?: undefined }
+        : { autocomplete: { readonly [Name in AutocompleteName<Options>]: AutocompleteHandler<Model, Options, Name> } };
+
+/** Subcommands indexed by group name. */
+export type SubCommandGroups<Model extends ArcModel = ArcModel> = {
+  readonly [name: string]: Pick<SlashParentDefinition, "description" | "descriptionLocalizations" | "nameLocalizations"> & {
+    subCommands: readonly AnySubCommand<Model>[];
+  };
+};
+
+// Commands with different options have incompatible contexts.
+type AnyBehavior<Model extends ArcModel> = {
   /** Model of the adapter which created the command, checked when it is loaded. */
   readonly modelId: Model["id"];
-  readonly slash: SlashCommandDefinition<Name, Options>;
-};
-
-/** Any command of one model, whatever its options and middlewares. */
-export type AnyCommand<Model extends ArcModel = ArcModel> = {
-  readonly modelId: Model["id"];
-  readonly slash: SlashCommandDefinition;
   readonly defer?: DeferMode;
   readonly use?: readonly CommandMiddleware<Model>[];
-  // Commands with different options have incompatible contexts.
+  readonly autocomplete?: { readonly [name: string]: (ctx: any) => MaybePromise<CommandRunReturn> };
   readonly run: (ctx: any) => MaybePromise<CommandRunReturn>;
 };
+
+/** Command available in the chat, and in menus when it has `user` or `message`. */
+export type SlashCommand<
+  Model extends ArcModel = ArcModel,
+  Name extends string = string,
+  Options extends OptionsList = OptionsList,
+> = AnyBehavior<Model> & {
+  readonly slash: SlashCommandDefinition<Name, Options>;
+  readonly user?: BaseCommandDefinition;
+  readonly message?: BaseCommandDefinition;
+  readonly subCommands?: undefined;
+  readonly subCommandGroups?: undefined;
+};
+
+/** Command only available in the menu of users, of messages, or both. */
+export type MenuCommand<Model extends ArcModel = ArcModel> = AnyBehavior<Model> & {
+  readonly slash?: undefined;
+  readonly subCommands?: undefined;
+  readonly subCommandGroups?: undefined;
+} & (
+  | { readonly user: BaseCommandDefinition; readonly message?: BaseCommandDefinition }
+  | { readonly user?: undefined; readonly message: BaseCommandDefinition }
+);
+
+/** Slash command which only gathers subcommands. */
+export type ParentCommand<Model extends ArcModel = ArcModel, Name extends string = string> = {
+  readonly modelId: Model["id"];
+  readonly slash: SlashParentDefinition<Name>;
+  readonly subCommands?: readonly AnySubCommand<Model>[];
+  readonly subCommandGroups?: SubCommandGroups<Model>;
+  readonly user?: undefined;
+  readonly message?: undefined;
+  readonly run?: undefined;
+};
+
+/** Any command of one model, whatever its surfaces, options and middlewares. */
+export type AnyCommand<Model extends ArcModel = ArcModel>
+  = MenuCommand<Model> | ParentCommand<Model> | SlashCommand<Model>;
+
+/** Subcommand created by the `createSubCommand` function of an adapter. */
+export type SubCommand<
+  Model extends ArcModel = ArcModel,
+  Name extends string = string,
+  Options extends OptionsList = OptionsList,
+> = AnyBehavior<Model> & SubCommandDefinition<Name, Options>;
+
+/** Any subcommand of one model. */
+export type AnySubCommand<Model extends ArcModel = ArcModel> = SubCommand<Model>;

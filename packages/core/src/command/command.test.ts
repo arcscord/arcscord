@@ -1,9 +1,10 @@
 import type { ArcModel } from "../model";
 import { describe, expect, it } from "vitest";
-import { createCommandFactory } from "./command.func";
+import { createCommandFactory, createSubCommandFactory } from "./command.func";
 import { commandsToJSON } from "./command_transformer";
 
 const createCommand = createCommandFactory<ArcModel>("test");
+const createSubCommand = createSubCommandFactory<ArcModel>("test");
 function run(): void {}
 
 describe("createCommand", () => {
@@ -17,6 +18,23 @@ describe("createCommand", () => {
 
     expect(flat).toEqual({ modelId: "test", slash: definition, defer: "ephemeral", use: [], run });
     expect(createCommand({ slash: definition, defer: "ephemeral", use: [], run })).toEqual(flat);
+  });
+
+  it("keeps the menus apart from the slash definition", () => {
+    const slash = { name: "avatar", description: "Show an avatar" };
+    const menus = { user: { name: "Avatar" }, message: { name: "Author avatar" } };
+
+    expect(createCommand({ ...slash, ...menus, run })).toEqual({ modelId: "test", slash, ...menus, run });
+    expect(createCommand({ ...menus, run })).toEqual({ modelId: "test", ...menus, run });
+  });
+
+  it("gathers subcommands", () => {
+    const ban = createSubCommand({ name: "ban", description: "Ban", run });
+    const slash = { name: "mod", description: "Moderation" };
+    const children = { subCommands: [ban], subCommandGroups: { more: { description: "More", subCommands: [ban] } } };
+
+    expect(ban).toEqual({ modelId: "test", name: "ban", description: "Ban", run });
+    expect(createCommand({ ...slash, ...children })).toEqual({ modelId: "test", slash, ...children });
   });
 });
 
@@ -62,5 +80,10 @@ describe("commandsToJSON", () => {
         { type: 7, name: "channel", description: "Channel", channel_types: [0, 15] },
       ],
     }]);
+  });
+
+  it("refuses the surfaces which it cannot convert yet", () => {
+    const menu = createCommand({ user: { name: "Avatar" }, run });
+    expect(() => commandsToJSON([menu])).toThrow("\"Avatar\" uses a menu or subcommands");
   });
 });

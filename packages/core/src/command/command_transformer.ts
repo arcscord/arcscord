@@ -3,7 +3,7 @@ import type {
   RESTPostAPIChatInputApplicationCommandsJSONBody,
 } from "discord-api-types/v10";
 import type { AnyCommand } from "./command.type";
-import type { PermissionName } from "./command_definition.type";
+import type { PermissionName, SlashCommandDefinition } from "./command_definition.type";
 import type { Choices, Option } from "./option.type";
 import { ApplicationCommandType, PermissionFlagsBits } from "discord-api-types/v10";
 import {
@@ -12,6 +12,7 @@ import {
   commandOptionTypes,
   guildChannelTypes,
 } from "./command.enum";
+import { getCommandName, isRunnable } from "./command_validation";
 import { normalizeChoices } from "./option_parser";
 
 /**
@@ -27,7 +28,16 @@ import { normalizeChoices } from "./option_parser";
  * ```
  */
 export function commandsToJSON(commands: readonly AnyCommand<any>[]): RESTPostAPIChatInputApplicationCommandsJSONBody[] {
-  return commands.map(({ slash }) => ({
+  return commands.map((command) => {
+    if (!isRunnable(command)) {
+      throw new TypeError(`Command "${getCommandName(command)}" uses a menu or subcommands, which cannot be converted yet`);
+    }
+    return slashToJSON(command.slash);
+  });
+}
+
+function slashToJSON(slash: SlashCommandDefinition): RESTPostAPIChatInputApplicationCommandsJSONBody {
+  return {
     type: ApplicationCommandType.ChatInput,
     name: slash.name,
     name_localizations: slash.nameLocalizations,
@@ -38,7 +48,7 @@ export function commandsToJSON(commands: readonly AnyCommand<any>[]): RESTPostAP
     contexts: slash.contexts?.map(context => commandContexts[context]),
     integration_types: slash.integrationTypes?.map(type => commandIntegrationTypes[type]),
     options: slash.options && Object.entries(slash.options).map(([name, option]) => optionToJSON(name, option)),
-  }));
+  };
 }
 
 function permissionsToJSON(permissions: PermissionName | readonly PermissionName[]): string {
@@ -66,6 +76,7 @@ function optionConstraintsToJSON(option: Option): object {
         min_length: option.min_length,
         max_length: option.max_length,
         choices: option.choices && choicesToJSON(option.choices),
+        autocomplete: option.autocomplete,
       };
     case "integer":
     case "number":
@@ -73,6 +84,7 @@ function optionConstraintsToJSON(option: Option): object {
         min_value: option.min_value,
         max_value: option.max_value,
         choices: option.choices && choicesToJSON(option.choices),
+        autocomplete: option.autocomplete,
       };
     case "channel":
       return { channel_types: option.channel_types?.map(type => guildChannelTypes[type]) };

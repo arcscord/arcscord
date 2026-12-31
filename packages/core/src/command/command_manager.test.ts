@@ -11,7 +11,7 @@ import { CommandManager } from "./command_manager.class";
 type TestModel = Omit<ArcModel, "command" | "event" | "id"> & {
   id: "test";
   command: {
-    interaction: unknown;
+    interactions: { autocomplete: unknown; message: unknown; slash: unknown; user: unknown };
     context: { extra: string };
     guildContext: object;
     reply: { content?: string; flags?: number };
@@ -122,6 +122,17 @@ describe("load", () => {
     expect(manager.load([foreign])[0]?.metadata.rule).toBe("model-mismatch");
   });
 
+  it("refuses the surfaces which it cannot run yet", () => {
+    const user = { name: "Avatar" };
+    for (const command of [
+      createCommand({ user, run }),
+      createCommand({ ...base, user, run }),
+      createCommand({ ...base, subCommands: [] }),
+    ]) {
+      expect(manager.load([command])[0]?.metadata.rule).toBe("surface-unsupported");
+    }
+  });
+
   it("accepts names in any alphabet", () => {
     load(createCommand({ ...base, name: "été-2", run }), createCommand({ ...base, name: "ピング", run }));
   });
@@ -131,7 +142,7 @@ describe("load", () => {
     ["option-name-invalid", { "a b": string }],
     ["option-type-unknown", { a: { ...string, type: "toString" as "string" } }],
     ["option-description-invalid", { a: { ...string, description: "" } }],
-    ["autocomplete-unsupported", { a: { ...string, autocomplete: true as never } }],
+    ["autocomplete-unsupported", { a: { ...string, autocomplete: true } }],
     ["option-order", { a: string, b: { ...string, required: true } }],
     ["option-count", Object.fromEntries(Array.from({ length: 26 }, (_, index) => [`o${index}`, string]))],
     ["choice-count", { a: { ...string, choices: Array.from({ length: 26 }, (_, index) => `c${index}`) } }],

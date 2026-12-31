@@ -1,4 +1,6 @@
-import type { AnyCommand } from "./command.type";
+import type { ArcModel } from "../model";
+import type { AnyCommand, SlashCommand } from "./command.type";
+import type { OptionsList } from "./option.type";
 import { ArcscordError } from "../errors";
 import { commandOptionTypes } from "./command.enum";
 import { normalizeChoices } from "./option_parser";
@@ -13,7 +15,11 @@ type CommandIssue = { rule: string; message: string; optionName?: string };
 /** Returns the first problem which would prevent a command from working. */
 export function validateCommand(command: AnyCommand<any>, modelId: string): ArcscordError<"COMMAND_VALIDATION_FAILED"> | undefined {
   const issue = findIssue(command, modelId);
-  return issue && createValidationError(command.slash?.name, issue);
+  return issue && createValidationError(getCommandName(command), issue);
+}
+
+export function getCommandName({ message, slash, user }: AnyCommand<any>): string | undefined {
+  return (slash ?? user ?? message)?.name;
 }
 
 export function createValidationError(
@@ -27,10 +33,15 @@ export function createValidationError(
   });
 }
 
-function findIssue({ modelId: commandModelId, slash, use }: AnyCommand<any>, modelId: string): CommandIssue | undefined {
+function findIssue(command: AnyCommand<any>, modelId: string): CommandIssue | undefined {
+  const { modelId: commandModelId } = command;
   if (commandModelId !== modelId) {
     return { rule: "model-mismatch", message: `was created for the "${commandModelId}" model instead of "${modelId}"` };
   }
+  if (!isRunnable(command)) {
+    return { rule: "surface-unsupported", message: "uses a menu or subcommands, which are not supported yet" };
+  }
+  const { slash, use } = command;
   if (!isValidName(slash.name)) {
     return { rule: "command-name-invalid", message: "has an invalid name" };
   }
@@ -49,7 +60,7 @@ function findIssue({ modelId: commandModelId, slash, use }: AnyCommand<any>, mod
   return findOptionIssue(slash.options ?? {});
 }
 
-function findOptionIssue(options: NonNullable<AnyCommand["slash"]["options"]>): CommandIssue | undefined {
+function findOptionIssue(options: OptionsList): CommandIssue | undefined {
   const entries = Object.entries(options);
   if (entries.length > MAX_OPTIONS) {
     return { rule: "option-count", message: `has more than ${MAX_OPTIONS} options` };
@@ -81,6 +92,11 @@ function findOptionIssue(options: NonNullable<AnyCommand["slash"]["options"]>): 
     optionalFound ||= !option.required;
   }
   return undefined;
+}
+
+/** Whether the command only has the surface which the manager can run. */
+export function isRunnable<Model extends ArcModel>(command: AnyCommand<Model>): command is SlashCommand<Model> {
+  return command.slash !== undefined && command.run !== undefined && !command.user && !command.message;
 }
 
 /** Discord requires lowercase names, in alphabets which have a lowercase. */

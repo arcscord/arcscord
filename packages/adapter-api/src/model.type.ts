@@ -2,6 +2,7 @@ import type { RestFile } from "@arcscord/core";
 import type { REST } from "@discordjs/rest";
 import type { WebSocketManager } from "@discordjs/ws";
 import type {
+  APIApplicationCommandAutocompleteInteraction,
   APIAttachment,
   APIChatInputApplicationCommandInteraction,
   APIInteraction,
@@ -10,8 +11,10 @@ import type {
   APIInteractionGuildMember,
   APIInteractionResponseCallbackData,
   APIMessage,
+  APIMessageApplicationCommandInteraction,
   APIRole,
   APIUser,
+  APIUserApplicationCommandInteraction,
   RESTPatchAPIInteractionOriginalResponseJSONBody,
 } from "discord-api-types/v10";
 
@@ -54,7 +57,12 @@ export type ApiModel = {
     user: APIUser;
   };
   command: {
-    interaction: APIChatInputApplicationCommandInteraction;
+    interactions: {
+      autocomplete: APIApplicationCommandAutocompleteInteraction;
+      message: APIMessageApplicationCommandInteraction;
+      slash: APIChatInputApplicationCommandInteraction;
+      user: APIUserApplicationCommandInteraction;
+    };
     context: {
       /** Partial channel, as Discord sends it. */
       readonly channel: APIChatInputApplicationCommandInteraction["channel"];

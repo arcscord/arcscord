@@ -10,7 +10,12 @@ export type ArcModelEntities = {
 
 /** Command interactions as represented by one adapter. */
 export type ArcModelCommand = {
-  interaction: unknown;
+  interactions: {
+    autocomplete: unknown;
+    message: unknown;
+    slash: unknown;
+    user: unknown;
+  };
   /** Context members specific to the adapter. */
   context: object;
   /** Context members known once the command is used in a server. */

@@ -35,7 +35,7 @@ export type InteractionResponder<Model extends ArcModel = ArcModel> = {
 export type IncomingCommand<Model extends ArcModel = ArcModel> = {
   readonly name: string;
   readonly interactionId: string;
-  readonly interaction: Model["command"]["interaction"];
+  readonly interaction: Model["command"]["interactions"]["slash"];
   readonly user: Model["entities"]["user"];
   readonly userId: string;
   readonly guildId: string | null;

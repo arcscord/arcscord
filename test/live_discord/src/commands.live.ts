@@ -1,4 +1,4 @@
-import type { AnyCommand, App } from "@arcscord/core";
+import type { App, SlashCommand } from "@arcscord/core";
 import type { APIApplicationCommand, APIMessage } from "discord-api-types/v10";
 import { Buffer } from "node:buffer";
 import process from "node:process";
@@ -52,7 +52,7 @@ describe.runIf(process.env.LIVE_INTERACTIVE === "1")("commands, used by a person
 
   it.each(cases)("runs /avatar with $modelId", async ({ adapter, bot, create, file, modelId }) => {
     let outcome: Outcome | undefined;
-    const avatar: AnyCommand<any> = adapter.createCommand({
+    const avatar: SlashCommand<any> = adapter.createCommand({
       ...definition,
       run: async (ctx: any) => {
         const { size = 256, user } = ctx.options;

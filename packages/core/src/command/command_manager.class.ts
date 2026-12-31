@@ -4,7 +4,7 @@ import type { ExecutionExit } from "../execution/execution_exit";
 import type { IncomingCommand, InteractionAdapter } from "../interaction";
 import type { LoggerInterface } from "../logger";
 import type { ArcModel } from "../model";
-import type { AnyCommand } from "./command.type";
+import type { AnyCommand, SlashCommand } from "./command.type";
 import type { SlashCommandContext } from "./command_context.type";
 import { randomUUID } from "node:crypto";
 import { error, ok } from "@arcscord/error";
@@ -13,7 +13,7 @@ import { ArcscordError } from "../errors";
 import { normalizeHandlerReturn } from "../execution/execution_exit";
 import { runOperation } from "../interaction/interaction_operation";
 import { createCommandContext } from "./command_context";
-import { createValidationError, validateCommand } from "./command_validation";
+import { createValidationError, isRunnable, validateCommand } from "./command_validation";
 import { parseOptions } from "./option_parser";
 
 /** `cancelled` when a middleware stopped the command normally. */
@@ -30,7 +30,7 @@ export class CommandManager<Model extends ArcModel = ArcModel> {
   private readonly adapter: InteractionAdapter<Model>;
   private readonly logger: LoggerInterface;
   private readonly modelId: Model["id"];
-  private readonly commands = new Map<string, AnyCommand<Model>>();
+  private readonly commands = new Map<string, SlashCommand<Model>>();
 
   constructor(options: CommandManagerOptions<Model>) {
     this.adapter = options.adapter;
@@ -40,11 +40,14 @@ export class CommandManager<Model extends ArcModel = ArcModel> {
 
   /** Adds every command, or none of them when one is invalid. */
   load(commands: readonly AnyCommand<Model>[]): Result<true, ArcscordError<"COMMAND_VALIDATION_FAILED">> {
-    const added = new Map<string, AnyCommand<Model>>();
+    const added = new Map<string, SlashCommand<Model>>();
     for (const command of commands) {
       const invalid = validateCommand(command, this.modelId);
       if (invalid) {
         return error(invalid);
+      }
+      if (!isRunnable(command)) {
+        continue;
       }
       const { name } = command.slash;
       if (this.commands.has(name) || added.has(name)) {
@@ -146,7 +149,7 @@ export class CommandManager<Model extends ArcModel = ArcModel> {
 }
 
 async function runCommand<Model extends ArcModel>(
-  command: AnyCommand<Model>,
+  command: SlashCommand<Model>,
   context: SlashCommandContext<Model>,
 ): Promise<CommandOutcome> {
   try {

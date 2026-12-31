@@ -1,7 +1,7 @@
 import type { BaseContext } from "../context";
 import type { IncomingCommand } from "../interaction";
 import type { ArcModel } from "../model";
-import type { AnyCommand } from "./command.type";
+import type { SlashCommand } from "./command.type";
 import type { DeferReplyOptions, ReplyResult, SlashCommandContext } from "./command_context.type";
 import { error, ok } from "@arcscord/error";
 import { runOperation } from "../interaction/interaction_operation";
@@ -9,7 +9,7 @@ import { runOperation } from "../interaction/interaction_operation";
 /** Creates the context given to middlewares, then to the command. */
 export function createCommandContext<Model extends ArcModel>(
   origin: BaseContext<Model>,
-  command: AnyCommand<Model>,
+  command: SlashCommand<Model>,
   incoming: IncomingCommand<Model>,
   options: Record<string, unknown>,
 ): SlashCommandContext<Model> {
