@@ -95,7 +95,7 @@ export async function connect<T>(used: Bot[], run: () => Promise<T>): Promise<T>
   }
 }
 
-export async function startApp(app: LiveApp, used: Bot[]): Promise<void> {
+export async function startApp(app: App<any>, used: Bot[]): Promise<void> {
   const [failure] = await connect(used, () => app.start());
   expect(failure).toBeNull();
 }
