@@ -38,7 +38,10 @@ type IncomingBase<Model extends ArcModel, Interaction> = {
   readonly interaction: Interaction;
   readonly user: Model["entities"]["user"];
   readonly userId: string;
+  /** Server where the interaction happens. */
   readonly guildId: string | null;
+  /** Server where the command is published, `null` when it is global. */
+  readonly commandGuildId: string | null;
   readonly channelId: string;
   readonly locale: `${Locale}`;
   /** Context members specific to the adapter. */

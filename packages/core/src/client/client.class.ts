@@ -2,7 +2,7 @@ import type { Result } from "@arcscord/error";
 import type { ArcModel } from "../model";
 import type { ShardState } from "../shard";
 import type { ClientTransport, EventSink, GatewayControl, RestClient, ShardUpdate } from "../transport";
-import type { ClientOptions, ClientStartOptions, LifecycleState } from "./client.type";
+import type { ClientData, ClientOptions, ClientStartOptions, LifecycleState } from "./client.type";
 import { error, ok } from "@arcscord/error";
 import { ArcscordError } from "../errors";
 import { createDeadline, raceAbort } from "../utils/abort";
@@ -15,6 +15,8 @@ import { createDeadline, raceAbort } from "../utils/abort";
  */
 export class Client<Model extends ArcModel = ArcModel> {
   readonly name: string;
+  /** Labels given at creation. Empty by default. */
+  readonly data: ClientData;
 
   /** Runtime private: a transport can hold credentials which must not be logged. */
   readonly #transport: ClientTransport<Model>;
@@ -37,6 +39,7 @@ export class Client<Model extends ArcModel = ArcModel> {
     if (!this.name) {
       throw new TypeError("client name must not be empty");
     }
+    this.data = Object.freeze({ ...options.data });
     this.configuredApplicationId = options.applicationId;
     this.#transport = options.transport;
   }

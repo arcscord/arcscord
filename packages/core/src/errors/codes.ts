@@ -9,6 +9,7 @@ export const arcscordErrorCodes = {
   ClientReadyTimeout: "CLIENT_READY_TIMEOUT",
   ClientStartFailed: "CLIENT_START_FAILED",
   ClientStopFailed: "CLIENT_STOP_FAILED",
+  CommandFilterFailed: "COMMAND_FILTER_FAILED",
   CommandNotFound: "COMMAND_NOT_FOUND",
   CommandOptionParsingFailed: "COMMAND_OPTION_PARSING_FAILED",
   CommandValidationFailed: "COMMAND_VALIDATION_FAILED",
@@ -41,6 +42,7 @@ export type ArcscordErrorMetadata = {
     reason: "aborted" | "application-id-mismatch" | "transport";
   };
   CLIENT_STOP_FAILED: { clientName: string };
+  COMMAND_FILTER_FAILED: { commandName: string; clientName: string };
   COMMAND_NOT_FOUND: { commandName: string };
   COMMAND_OPTION_PARSING_FAILED: {
     commandName: string;

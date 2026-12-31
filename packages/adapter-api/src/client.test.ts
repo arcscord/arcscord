@@ -23,6 +23,10 @@ describe("createClient", () => {
     expect(client.native.ws).toBeUndefined();
   });
 
+  it("keeps the data given to the client", () => {
+    expect(createClient({ token: "token", intents: 0, data: { kind: "custom" } }).data).toEqual({ kind: "custom" });
+  });
+
   it("rejects incomplete options", () => {
     expect(() => createClient({ intents: 0 } as unknown as CreateClientOptions)).toThrow("requires a token");
     expect(() => createClient({ applicationId: "1" } as unknown as CreateClientOptions)).toThrow("external rest client");

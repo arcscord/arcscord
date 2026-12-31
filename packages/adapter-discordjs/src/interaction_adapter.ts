@@ -19,6 +19,7 @@ export const interactionAdapter: InteractionAdapter<DiscordJsModel> = {
         user: interaction.user,
         userId: interaction.user.id,
         guildId: interaction.guildId,
+        commandGuildId: interaction.commandGuildId,
         channelId: interaction.channelId,
         locale: interaction.locale,
         context: {

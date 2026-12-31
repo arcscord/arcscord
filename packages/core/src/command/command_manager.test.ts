@@ -24,6 +24,7 @@ type TestModel = Omit<ArcModel, "command" | "event" | "id"> & {
     type?: "autocomplete" | "message" | "slash" | "user";
     focused?: { name: string; value: string };
     guildId?: string;
+    commandGuildId?: string;
     options?: Record<string, OptionReading>;
   };
 };
@@ -78,6 +79,7 @@ function readInteraction(event: TestModel["event"]): IncomingAutocomplete<TestMo
     user: { id: "7" },
     userId: "7",
     guildId: event.guildId ?? null,
+    commandGuildId: event.commandGuildId ?? null,
     channelId: "5",
     locale: "fr",
     context: { extra: "from the adapter" },
@@ -119,7 +121,7 @@ function handle(command: string, options: Omit<TestModel["event"], "command" | "
 }
 
 function load(...commands: Parameters<typeof manager.load>[0]): void {
-  expect(manager.load(commands)).toEqual([null, true]);
+  expect(manager.load(commands)[0]).toBeNull();
 }
 
 beforeEach(() => {
@@ -576,6 +578,18 @@ describe("failures", () => {
     }));
     await handle("ping");
     expectReport("followUp", true);
+  });
+
+  it("reports a broken client filter, for the user and for an autocomplete", async () => {
+    const clients = (): boolean => {
+      throw new Error("broken filter");
+    };
+    expect(manager.load([createCommand({ ...base, run: () => {} })], { clients })[0]).toBeNull();
+    await handle("ping");
+    expectReport("reply", true);
+    await handle("ping", { type: "autocomplete", focused: { name: "a", value: "" } });
+    expect(sent).toHaveLength(1);
+    expect(logs.join().match(/COMMAND_FILTER_FAILED/g)?.length).toBeGreaterThanOrEqual(2);
   });
 
   it("reports an unknown command", async () => {

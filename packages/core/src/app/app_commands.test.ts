@@ -1,5 +1,5 @@
 import type { AppOptions, ArcModel, InteractionAdapter } from "..";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App, Client, createCommandFactory } from "..";
 import { createFakeTransport, FakeIngress } from "../testing";
 
@@ -26,6 +26,7 @@ const interactions: InteractionAdapter<TestModel> = {
           user: {},
           userId: "2",
           guildId: null,
+          commandGuildId: null,
           channelId: "3",
           locale: "en-US",
           context: {},
@@ -43,10 +44,11 @@ const interactions: InteractionAdapter<TestModel> = {
   },
 };
 
-function createClient(name: string) {
+function createClient(name: string, data?: Record<string, unknown>) {
   const ingress = new FakeIngress<TestModel>();
   const client = new Client<TestModel>({
     name,
+    data,
     transport: createFakeTransport<TestModel>({ modelId: "test", native: {}, ingress }),
   });
   return { client, ingress };
@@ -68,6 +70,10 @@ function command(name: string, run: () => void = () => {}) {
 }
 
 describe("app commands", () => {
+  beforeEach(() => {
+    reply.mockClear();
+  });
+
   it("runs a command for every client, with the origin of the event", async () => {
     const first = createClient("first");
     const second = createClient("second");
@@ -92,9 +98,62 @@ describe("app commands", () => {
 
     const [err] = app.loadCommands([command("late", run), command("ping")]);
     expect(err?.metadata).toMatchObject({ rule: "command-name-unique", commandName: "ping" });
-    expect(app.loadCommands([command("late", run)])).toEqual([null, true]);
+    expect(app.loadCommands([command("late", run)])[0]).toBeNull();
     await ingress.emit({ event: { name: "command", command: "late" } });
     expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("gives its commands to a client added while running", async () => {
+    const { app } = createApp({ commands: [command("common")] });
+    const run = vi.fn();
+    const [, batch] = app.loadCommands([command("branding", run)], { clients: ({ data }) => data.kind === "custom" });
+    await app.start();
+
+    const main = createClient("main");
+    const custom = createClient("bot-42", { kind: "custom" });
+    await app.clients.add(main.client);
+    await app.clients.add(custom.client);
+    const names = (client: Client<TestModel>) => app.commandsFor(client).map(({ slash }) => slash?.name);
+    expect(names(main.client)).toEqual(["common"]);
+    expect(names(custom.client)).toEqual(["common", "branding"]);
+
+    const event = { name: "command", command: "branding" };
+    await main.ingress.emit({ event });
+    expect(run).not.toHaveBeenCalled();
+    await custom.ingress.emit({ event });
+    expect(run).toHaveBeenCalledOnce();
+
+    batch!.unload();
+    await custom.ingress.emit({ event });
+    expect(run).toHaveBeenCalledOnce();
+    expect(names(custom.client)).toEqual(["common"]);
+  });
+
+  it("lets a running command finish when it is unloaded", async () => {
+    const { client, ingress } = createClient("main");
+    const { app, logs } = createApp({ clients: [client] });
+    let finish = (): void => {};
+    const [, batch] = app.loadCommands([createCommand({
+      name: "slow",
+      description: "Test",
+      run: () => new Promise<void>((resolve) => { finish = resolve; }),
+    })]);
+    await app.start();
+
+    const delivery = ingress.emit({ event: { name: "command", command: "slow" } });
+    batch!.unload();
+    finish();
+    expect(await delivery).toEqual({ status: "handled" });
+    expect(logs.join("\n")).toContain("command success");
+  });
+
+  it("copies the data of a client, empty by default", () => {
+    const data: Record<string, unknown> = { kind: "custom" };
+    const { client } = createClient("a", data);
+    data.kind = "changed";
+    expect(client.data).toEqual({ kind: "custom" });
+    expect(Object.isFrozen(client.data)).toBe(true);
+    expect(createClient("b").client.data).toEqual({});
   });
 
   it("throws for an invalid command, without keeping the clients", () => {
@@ -106,6 +165,7 @@ describe("app commands", () => {
   it("refuses commands without an interaction adapter", () => {
     const { app } = createApp({ interactions: undefined });
     expect(app.loadCommands([command("ping")])[0]?.metadata.rule).toBe("interaction-adapter-missing");
+    expect(app.commandsFor(createClient("main").client)).toEqual([]);
     expect(() => createApp({ interactions: undefined, commands: [command("ping")] })).toThrow(TypeError);
   });
 

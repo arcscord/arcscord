@@ -1,6 +1,6 @@
 import type { Result } from "@arcscord/error";
 import type { Client, LifecycleState } from "../client";
-import type { AnyCommand } from "../command";
+import type { AnyCommand, CommandBatch, CommandScope } from "../command";
 import type { BaseContext } from "../context";
 import type { LoggerInterface } from "../logger";
 import type { ArcModel } from "../model";
@@ -134,17 +134,38 @@ export class App<Model extends ArcModel = ArcModel> {
   }
 
   /**
-   * Adds commands for every client of the App, even while it runs. When one is
-   * invalid, none of them is added.
+   * Adds commands, even while the App runs. When one is invalid, none of them
+   * is added. Without a scope they are available for every client, including
+   * those added later.
    *
-   * This does not publish them to Discord: see `commandsToJSON`.
+   * This does not publish them to Discord: see `commandsFor()`.
+   *
+   * @example
+   * ```ts
+   * const [err, batch] = app.loadCommands([branding], {
+   *   clients: client => client.data.kind === "custom",
+   * });
+   * ```
    */
-  loadCommands(commands: readonly AnyCommand<Model>[]): Result<true, ArcscordError<"COMMAND_VALIDATION_FAILED">> {
-    return this.commands?.load(commands) ?? error(new ArcscordError({
+  loadCommands(
+    commands: readonly AnyCommand<Model>[],
+    scope?: CommandScope<Model>,
+  ): Result<CommandBatch<Model>, ArcscordError<"COMMAND_VALIDATION_FAILED">> {
+    return this.commands?.load(commands, scope) ?? error(new ArcscordError({
       code: "COMMAND_VALIDATION_FAILED",
       message: "This App has no interaction adapter, so it cannot run commands",
       metadata: { rule: "interaction-adapter-missing" },
     }));
+  }
+
+  /**
+   * Lists the commands to publish for a client: the global ones, or those of
+   * one server with `guildId`. It follows the same rules as their execution.
+   *
+   * @throws {ArcscordError} When a client filter fails.
+   */
+  commandsFor(client: Client<Model>, options: { guildId?: string } = {}): AnyCommand<Model>[] {
+    return this.commands?.list(client, options.guildId) ?? [];
   }
 
   /** Processes one routed event. Events without a handler are only traced. */

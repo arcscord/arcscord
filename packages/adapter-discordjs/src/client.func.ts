@@ -1,3 +1,4 @@
+import type { ClientData } from "@arcscord/core";
 import type { Client as DiscordClient, ClientOptions as DiscordClientOptions } from "discord.js";
 import type { DiscordJsModel } from "./model.type";
 import { assertSharding, Client } from "@arcscord/core";
@@ -12,6 +13,11 @@ export type ClientIdentity = {
   name?: string;
   /** Discord application ID. Discovered when the client is ready if omitted. */
   applicationId?: string;
+  /**
+   * Free labels, read by the filters of `app.loadCommands()`. Not meant for
+   * secrets.
+   */
+  data?: ClientData;
 };
 
 /**
@@ -57,11 +63,11 @@ export type CreateClientOptions = ExternalClientOptions | OwnedClientOptions;
  */
 export function createClient(options: CreateClientOptions): Client<DiscordJsModel> {
   if (options.native) {
-    const { applicationId, name, native } = options;
-    return new Client({ applicationId, name, transport: new DiscordJsTransport({ client: native }) });
+    const { applicationId, data, name, native } = options;
+    return new Client({ applicationId, data, name, transport: new DiscordJsTransport({ client: native }) });
   }
 
-  const { applicationId, name, native: _native, token, ...discordOptions } = options;
+  const { applicationId, data, name, native: _native, token, ...discordOptions } = options;
   if (!token) {
     throw new TypeError("createClient requires a token");
   }
@@ -74,6 +80,7 @@ export function createClient(options: CreateClientOptions): Client<DiscordJsMode
 
   return new Client({
     applicationId,
+    data,
     name,
     transport: new DiscordJsTransport({ options: discordOptions, token }),
   });

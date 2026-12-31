@@ -12,6 +12,10 @@ describe("createClient", () => {
     expect(client.native.options.intents.has("Guilds")).toBe(true);
   });
 
+  it("keeps the data given to the client", () => {
+    expect(createClient({ token: "token", intents: [], data: { kind: "custom" } }).data).toEqual({ kind: "custom" });
+  });
+
   it("requires a token", () => {
     expect(() => createClient({ intents: [] } as unknown as CreateClientOptions)).toThrow("requires a token");
   });

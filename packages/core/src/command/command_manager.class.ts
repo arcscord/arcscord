@@ -1,4 +1,5 @@
 import type { Result } from "@arcscord/error";
+import type { Client } from "../client";
 import type { BaseContext } from "../context";
 import type { ExecutionExit } from "../execution/execution_exit";
 import type { IncomingAutocomplete, IncomingCommand, InteractionAdapter } from "../interaction";
@@ -6,7 +7,7 @@ import type { LoggerInterface } from "../logger";
 import type { ArcModel } from "../model";
 import type { AnyCommand, RunnableCommand } from "./command.type";
 import type { AnyCommandContext } from "./command_context";
-import type { CommandSurface } from "./command_context.type";
+import type { CommandBatch, CommandScope } from "./command_scope.type";
 import type { OptionsList } from "./option.type";
 import { randomUUID } from "node:crypto";
 import { error, ok } from "@arcscord/error";
@@ -15,7 +16,8 @@ import { ArcscordError } from "../errors";
 import { normalizeHandlerReturn } from "../execution/execution_exit";
 import { runOperation } from "../interaction/interaction_operation";
 import { createAutocompleteContext, createCommandContext } from "./command_context";
-import { createValidationError, isParentCommand, validateCommand } from "./command_validation";
+import { CommandRegistry } from "./command_registry.class";
+import { isParentCommand } from "./command_validation";
 import { parseOptions } from "./option_parser";
 
 /** `cancelled` when a middleware stopped the command normally. */
@@ -36,45 +38,26 @@ type ResolvedCommand<Model extends ArcModel> = {
   options: OptionsList;
 };
 
-/** Stores the commands of an App and runs them. */
+/** Runs the commands of an App. */
 export class CommandManager<Model extends ArcModel = ArcModel> {
   private readonly adapter: InteractionAdapter<Model>;
   private readonly logger: LoggerInterface;
-  private readonly modelId: Model["id"];
-  /** Indexed by surface and name, since each surface has its own names. */
-  private readonly commands = new Map<string, AnyCommand<Model>>();
+  private readonly registry: CommandRegistry<Model>;
 
   constructor(options: CommandManagerOptions<Model>) {
     this.adapter = options.adapter;
     this.logger = options.logger;
-    this.modelId = options.modelId;
+    this.registry = new CommandRegistry(options.modelId, options.logger);
   }
 
   /** Adds every command, or none of them when one is invalid. */
-  load(commands: readonly AnyCommand<Model>[]): Result<true, ArcscordError<"COMMAND_VALIDATION_FAILED">> {
-    const added = new Map<string, AnyCommand<Model>>();
-    for (const command of commands) {
-      const invalid = validateCommand(command, this.modelId);
-      if (invalid) {
-        return error(invalid);
-      }
-      for (const surface of ["slash", "user", "message"] as const) {
-        const name = command[surface]?.name;
-        if (name === undefined) {
-          continue;
-        }
-        const key = getKey(surface, name);
-        if (this.commands.has(key) || added.has(key)) {
-          return error(createValidationError(name, { rule: "command-name-unique", message: `is already loaded as a ${surface} command` }));
-        }
-        added.set(key, command);
-      }
-    }
+  load(commands: readonly AnyCommand<Model>[], scope?: CommandScope<Model>): Result<CommandBatch<Model>, ArcscordError<"COMMAND_VALIDATION_FAILED">> {
+    return this.registry.load(commands, scope);
+  }
 
-    for (const [key, command] of added) {
-      this.commands.set(key, command);
-    }
-    return ok(true);
+  /** Lists the commands to publish for a client, globally or in one server. */
+  list(client: Client<Model>, guildId?: string): AnyCommand<Model>[] {
+    return this.registry.list(client, guildId);
   }
 
   /**
@@ -98,7 +81,7 @@ export class CommandManager<Model extends ArcModel = ArcModel> {
       guildId: incoming.guildId,
       userId: incoming.userId,
     };
-    const resolved = this.resolve(incoming);
+    const resolved = this.resolve(origin.client, incoming);
 
     if (incoming.type === "autocomplete") {
       await this.suggest(origin, incoming, resolved, meta);
@@ -110,9 +93,18 @@ export class CommandManager<Model extends ArcModel = ArcModel> {
   }
 
   /** Finds a command without any request to Discord. */
-  private resolve(incoming: IncomingAutocomplete<Model> | IncomingCommand<Model>): Result<ResolvedCommand<Model>, ArcscordError<"COMMAND_NOT_FOUND">> {
+  private resolve(
+    client: Client<Model>,
+    incoming: IncomingAutocomplete<Model> | IncomingCommand<Model>,
+  ): Result<ResolvedCommand<Model>, ArcscordError<"COMMAND_FILTER_FAILED" | "COMMAND_NOT_FOUND">> {
     const surface = incoming.type === "autocomplete" ? "slash" : incoming.type;
-    const command = this.commands.get(getKey(surface, incoming.name));
+    let command: AnyCommand<Model> | undefined;
+    try {
+      command = this.registry.find(client, surface, incoming.name, incoming.commandGuildId);
+    }
+    catch (failure) {
+      return error(failure as ArcscordError<"COMMAND_FILTER_FAILED">);
+    }
     const { subCommand, subCommandGroup } = getPath(incoming);
 
     if (command && !isParentCommand(command)) {
@@ -241,10 +233,6 @@ export class CommandManager<Model extends ArcModel = ArcModel> {
         : runOperation<unknown>("reply", () => responder.reply(message));
     }
   }
-}
-
-function getKey(surface: CommandSurface, name: string): string {
-  return `${surface}:${name}`;
 }
 
 function getPath(incoming: IncomingAutocomplete<any> | IncomingCommand<any>): { subCommandGroup?: string; subCommand?: string } {

@@ -1,4 +1,4 @@
-import type { EventIngress, GatewayControl, RestClient } from "@arcscord/core";
+import type { ClientData, EventIngress, GatewayControl, RestClient } from "@arcscord/core";
 import type { RESTOptions } from "@discordjs/rest";
 import type { ApiModel } from "./model.type";
 import type { GatewayOptions } from "./transport.class";
@@ -11,6 +11,11 @@ type BaseClientOptions = {
    * @default "main"
    */
   name?: string;
+  /**
+   * Free labels, read by the filters of `app.loadCommands()`. Not meant for
+   * secrets.
+   */
+  data?: ClientData;
   /** External Gateway commands, such as those of a Gateway service. */
   gateway?: GatewayControl;
 };
@@ -68,7 +73,7 @@ export type CreateClientOptions
  * ```
  */
 export function createClient(options: CreateClientOptions): Client<ApiModel> {
-  const { applicationId, gateway, ingress, name, rest, restOptions, token } = options;
+  const { applicationId, data, gateway, ingress, name, rest, restOptions, token } = options;
 
   if (!token && options.intents !== undefined) {
     throw new TypeError("createClient requires a token to connect to the Gateway");
@@ -81,6 +86,7 @@ export function createClient(options: CreateClientOptions): Client<ApiModel> {
 
   return new Client({
     applicationId,
+    data,
     name,
     transport: new ApiTransport({
       gateway,

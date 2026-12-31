@@ -124,6 +124,19 @@ describe.each(adapters)("$modelId commands", ({ adapter, createClient, file, oth
 
   const reportAsReply = { method: "POST", path: CALLBACK, body: { type: 4, data: { flags: MessageFlags.Ephemeral } } };
 
+  describe("scope", () => {
+    it("runs the command of the server where it is published, not where it is used", async () => {
+      const used: string[] = [];
+      const app = await start([ping({ run: () => void used.push("global") })]);
+      expect(app.loadCommands([ping({ run: () => void used.push("server") })], { guilds: ["9"] })[0]).toBeNull();
+
+      discord.sendInteraction("111", { guildId: "9", data: { guild_id: "9" } });
+      await vi.waitFor(() => expect(used).toEqual(["server"]));
+      discord.sendInteraction("111", { guildId: "9" });
+      await vi.waitFor(() => expect(used).toEqual(["server", "global"]));
+    });
+  });
+
   describe("options", () => {
     /** Uses a command with one option, and returns the values given to it. */
     async function useOption(option: { type: OptionType; [key: string]: unknown }, value?: unknown, guildId?: string) {
@@ -423,7 +436,7 @@ describe.each(adapters)("$modelId commands", ({ adapter, createClient, file, oth
     const run = vi.fn();
     const foreign = other.createCommand({ name: "foreign", description: "Foreign", run });
     expect(app.loadCommands([ping({ run }), foreign])[0]?.metadata.rule).toBe("model-mismatch");
-    expect(app.loadCommands([ping({ run })])).toEqual([null, true]);
+    expect(app.loadCommands([ping({ run })])[0]).toBeNull();
     discord.sendInteraction("111");
     await vi.waitFor(() => expect(run).toHaveBeenCalledOnce());
   });

@@ -23,6 +23,7 @@ export const interactionAdapter: InteractionAdapter<ApiModel> = {
       user,
       userId: user.id,
       guildId: interaction.guild_id ?? null,
+      commandGuildId: interaction.data.guild_id ?? null,
       channelId: interaction.channel.id,
       locale: interaction.locale,
       context: { channel: interaction.channel, member },

@@ -4,6 +4,9 @@ import type { ClientTransport, EventSink } from "../transport";
 /** Lifecycle state shared by clients and Apps. */
 export type LifecycleState = "idle" | "starting" | "running" | "stopping" | "failed";
 
+/** Labels attached to a client by the application. */
+export type ClientData = { readonly [key: string]: unknown };
+
 /** Options of a transport-neutral client. */
 export type ClientOptions<Model extends ArcModel = ArcModel> = {
   /**
@@ -16,6 +19,11 @@ export type ClientOptions<Model extends ArcModel = ArcModel> = {
    * otherwise discovered when the client becomes ready.
    */
   applicationId?: string;
+  /**
+   * Free labels, read by the filters of `app.loadCommands()`. Not meant for
+   * secrets.
+   */
+  data?: ClientData;
   transport: ClientTransport<Model>;
 };
 

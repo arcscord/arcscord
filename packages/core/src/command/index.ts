@@ -45,6 +45,7 @@ export type {
   FailedCommandMiddleware,
   NextCommandMiddleware,
 } from "./command_middleware";
+export type { ClientFilter, CommandBatch, CommandScope } from "./command_scope.type";
 export { commandsToJSON } from "./command_transformer";
 export type {
   Choices,
