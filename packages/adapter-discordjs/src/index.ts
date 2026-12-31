@@ -8,4 +8,6 @@ export type {
   OwnedClientOptions,
   ShardingOptions,
 } from "./client.func";
-export type { DiscordJsModel } from "./model.type";
+export { CommandMiddleware, createCommand } from "./command.func";
+export type { DiscordJsCommand } from "./command.func";
+export type { DiscordJsModel, DiscordJsReply } from "./model.type";

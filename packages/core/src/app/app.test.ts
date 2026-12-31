@@ -1,4 +1,5 @@
 import type { BaseContext, LogFunc } from "..";
+import type { ArcModelCommand } from "../model";
 import type { AppOptions } from "./app.type";
 import { describe, expect, it, vi } from "vitest";
 import { App, ArcscordError, Client } from "..";
@@ -8,6 +9,7 @@ type TestModel = {
   id: "test";
   native: object;
   entities: Record<"attachment" | "channel" | "member" | "message" | "role" | "user", unknown>;
+  command: ArcModelCommand;
   event: { name: "PING"; value: number };
 };
 

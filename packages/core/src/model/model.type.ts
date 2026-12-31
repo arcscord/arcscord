@@ -1,4 +1,4 @@
-/** Discord entities as represented by one adapter. */
+/** Discord entities as represented by one adapter, when Discord resolves them for a command. */
 export type ArcModelEntities = {
   attachment: unknown;
   channel: unknown;
@@ -6,6 +6,19 @@ export type ArcModelEntities = {
   message: unknown;
   role: unknown;
   user: unknown;
+};
+
+/** Command interactions as represented by one adapter. */
+export type ArcModelCommand = {
+  interaction: unknown;
+  /** Context members specific to the adapter. */
+  context: object;
+  /** Context members known once the command is used in a server. */
+  guildContext: object;
+  /** Message accepted by `reply` and `followUp`. */
+  reply: { content?: unknown };
+  /** Message accepted by `editReply`. */
+  editReply: { content?: unknown };
 };
 
 /**
@@ -20,6 +33,7 @@ export type ArcModel = {
   /** Underlying library objects exposed by `client.native`. */
   native: unknown;
   entities: ArcModelEntities;
+  command: ArcModelCommand;
   /** Events produced by the adapter, discriminated by `name`. */
   event: { readonly name: string };
 };

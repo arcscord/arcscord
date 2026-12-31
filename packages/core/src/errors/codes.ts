@@ -11,6 +11,7 @@ export const arcscordErrorCodes = {
   CommandValidationFailed: "COMMAND_VALIDATION_FAILED",
   IngressStartFailed: "INGRESS_START_FAILED",
   IngressStopFailed: "INGRESS_STOP_FAILED",
+  InteractionOperationFailed: "INTERACTION_OPERATION_FAILED",
 } as const;
 
 /** Union of every stable Arcscord core error code. */
@@ -44,4 +45,7 @@ export type ArcscordErrorMetadata = {
   };
   INGRESS_START_FAILED: { reason: "timeout" | "transport"; timeoutMs?: number };
   INGRESS_STOP_FAILED: Record<string, never>;
+  INTERACTION_OPERATION_FAILED: {
+    operation: "deferReply" | "editReply" | "fetchReply" | "followUp" | "reply";
+  };
 };

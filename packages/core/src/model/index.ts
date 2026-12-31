@@ -1,1 +1,1 @@
-export type { ArcModel, ArcModelEntities } from "./model.type";
+export type { ArcModel, ArcModelCommand, ArcModelEntities } from "./model.type";

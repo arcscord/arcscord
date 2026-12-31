@@ -7,5 +7,7 @@ export type {
   ExternalClientOptions,
   RemoteGatewayClientOptions,
 } from "./client.func";
-export type { ApiModel, ApiNative } from "./model.type";
+export { CommandMiddleware, createCommand } from "./command.func";
+export type { ApiCommand } from "./command.func";
+export type { ApiEditReply, ApiModel, ApiNative, ApiReply } from "./model.type";
 export type { GatewayOptions, ShardingOptions } from "./transport.class";
