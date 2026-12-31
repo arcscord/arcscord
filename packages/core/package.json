@@ -1,0 +1,73 @@
+{
+  "name": "@arcscord/core",
+  "version": "1.0.0-alpha.0",
+  "private": true,
+  "description": "Transport-neutral core of the Arcscord framework.",
+  "author": "Arcoz0308",
+  "license": "MIT",
+  "homepage": "https://arcscord.dev/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/arcscord/arcscord.git"
+  },
+  "bugs": {
+    "url": "https://github.com/arcscord/arcscord/issues"
+  },
+  "keywords": [
+    "arcscord",
+    "discord",
+    "typescript",
+    "framework"
+  ],
+  "main": "dist/cjs/index.cjs",
+  "module": "dist/esm/index.mjs",
+  "types": "dist/cjs/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.mts",
+        "default": "./dist/esm/index.mjs"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.cjs"
+      }
+    },
+    "./testing": {
+      "import": {
+        "types": "./dist/esm/testing/index.d.mts",
+        "default": "./dist/esm/testing/index.mjs"
+      },
+      "require": {
+        "types": "./dist/cjs/testing/index.d.ts",
+        "default": "./dist/cjs/testing/index.cjs"
+      }
+    }
+  },
+  "scripts": {
+    "test": "vitest run",
+    "build": "tsdown",
+    "typecheck": "tsc -p tsconfig.eslint.json"
+  },
+  "dependencies": {
+    "@arcscord/error": "workspace:^",
+    "discord-api-types": "^0.38.65"
+  },
+  "peerDependencies": {
+    "typescript": "^5.4.0 || ^6.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "tsdown": "0.23.13",
+    "typescript": "^6.0.3",
+    "vitest": "4.1.12"
+  },
+  "engines": {
+    "node": ">=24.11.0",
+    "bun": ">=1.3.0"
+  },
+  "files": [
+    "dist/cjs/",
+    "dist/esm/"
+  ]
+}

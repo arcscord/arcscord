@@ -1,0 +1,47 @@
+/** Stable public error codes emitted by the Arcscord core. */
+export const arcscordErrorCodes = {
+  AppStateInvalid: "APP_STATE_INVALID",
+  ClientAlreadyAttached: "CLIENT_ALREADY_ATTACHED",
+  ClientConfigInvalid: "CLIENT_CONFIG_INVALID",
+  ClientNameDuplicate: "CLIENT_NAME_DUPLICATE",
+  ClientNotFound: "CLIENT_NOT_FOUND",
+  ClientReadyTimeout: "CLIENT_READY_TIMEOUT",
+  ClientStartFailed: "CLIENT_START_FAILED",
+  ClientStopFailed: "CLIENT_STOP_FAILED",
+  CommandValidationFailed: "COMMAND_VALIDATION_FAILED",
+  IngressStartFailed: "INGRESS_START_FAILED",
+  IngressStopFailed: "INGRESS_STOP_FAILED",
+} as const;
+
+/** Union of every stable Arcscord core error code. */
+export type ArcscordErrorCode = typeof arcscordErrorCodes[keyof typeof arcscordErrorCodes];
+
+/** Code-specific structured metadata carried by an `ArcscordError`. */
+export type ArcscordErrorMetadata = {
+  APP_STATE_INVALID: { operation: "start"; reason: "stopped" };
+  CLIENT_ALREADY_ATTACHED: { clientName: string };
+  CLIENT_CONFIG_INVALID: {
+    clientName: string;
+    reason:
+      | "application-id-duplicate"
+      | "application-id-missing"
+      | "ingress-missing"
+      | "model-mismatch";
+  };
+  CLIENT_NAME_DUPLICATE: { clientName: string };
+  CLIENT_NOT_FOUND: { clientName: string };
+  CLIENT_READY_TIMEOUT: { clientName: string; timeoutMs: number };
+  CLIENT_START_FAILED: {
+    clientName: string;
+    reason: "aborted" | "application-id-mismatch" | "transport";
+  };
+  CLIENT_STOP_FAILED: { clientName: string };
+  COMMAND_VALIDATION_FAILED: {
+    rule: string;
+    path?: string;
+    group?: string;
+    [key: string]: unknown;
+  };
+  INGRESS_START_FAILED: { reason: "timeout" | "transport"; timeoutMs?: number };
+  INGRESS_STOP_FAILED: Record<string, never>;
+};
