@@ -1,0 +1,22 @@
+{
+  "name": "@arcscord/transport-conformance",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.eslint.json"
+  },
+  "devDependencies": {
+    "@arcscord/adapter-api": "workspace:^",
+    "@arcscord/adapter-discordjs": "workspace:^",
+    "@arcscord/core": "workspace:^",
+    "@types/node": "^24.19.5",
+    "@types/ws": "^8.18.1",
+    "discord-api-types": "^0.38.65",
+    "discord.js": "^14.29.0",
+    "typescript": "^6.0.3",
+    "vitest": "4.1.12",
+    "ws": "^8.18.3"
+  }
+}

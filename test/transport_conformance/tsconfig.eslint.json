@@ -1,0 +1,26 @@
+{
+  "extends": "../../tsconfig.eslint.json",
+  "compilerOptions": {
+    "paths": {
+      "@arcscord/adapter-api": [
+        "../../packages/adapter-api/src/index.ts"
+      ],
+      "@arcscord/adapter-discordjs": [
+        "../../packages/adapter-discordjs/src/index.ts"
+      ],
+      "@arcscord/core": [
+        "../../packages/core/src/index.ts"
+      ],
+      "@arcscord/core/testing": [
+        "../../packages/core/src/testing/index.ts"
+      ],
+      "@arcscord/error": [
+        "../../packages/error/src/index.ts"
+      ]
+    }
+  },
+  "include": [
+    "src",
+    "vitest.config.mts"
+  ]
+}
