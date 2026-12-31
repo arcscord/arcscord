@@ -12,7 +12,7 @@ import type {
   SlashCommandContext,
   UserCommandContext,
 } from "./command_context.type";
-import type { Choices, OptionsList } from "./option.type";
+import type { Choices, CommandOptionType, OptionsList } from "./option.type";
 import { error, ok } from "@arcscord/error";
 import { runOperation } from "../interaction/interaction_operation";
 import { normalizeChoices } from "./option_parser";
@@ -121,6 +121,15 @@ function getSurfaceFields(incoming: IncomingCommand<any>, options: Record<string
   }
 }
 
+/** Discord can send a number as text in an autocomplete. */
+function readFilledValue(value: unknown, type: CommandOptionType): unknown {
+  if (type !== "integer" && type !== "number") {
+    return value;
+  }
+  const number = typeof value === "string" && value.trim() ? Number(value) : value;
+  return Number.isFinite(number) ? number : undefined;
+}
+
 /** Reads the other options without validation: the user is still typing. */
 function readFilledOptions({ focused, readOption }: IncomingAutocomplete<any>, options: OptionsList): Record<string, unknown> {
   const values: Record<string, unknown> = {};
@@ -129,8 +138,9 @@ function readFilledOptions({ focused, readOption }: IncomingAutocomplete<any>, o
       continue;
     }
     const reading = readOption(name, type);
-    if (reading.status === "found") {
-      values[name] = reading.value;
+    const value = reading.status === "found" ? readFilledValue(reading.value, type) : undefined;
+    if (value !== undefined) {
+      values[name] = value;
     }
   }
   return values;

@@ -1,9 +1,9 @@
 import type { Option } from "@arcscord/core";
 import type { DiscordJsCommand } from ".";
 import { Buffer } from "node:buffer";
-import { Client as DiscordClient, EmbedBuilder, Message, MessageFlags, Role, TextChannel, User } from "discord.js";
+import { Client as DiscordClient, EmbedBuilder, GuildMember, Message, MessageFlags, Role, TextChannel, User } from "discord.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp, createClient, createCommand } from ".";
+import { createApp, createClient, createCommand, createSubCommand } from ".";
 
 const TOKEN = "private-interaction-token";
 const user = { id: "7", username: "user", discriminator: "0", avatar: null };
@@ -92,7 +92,7 @@ async function receive(command: DiscordJsCommand, options: { data?: object; guil
       : { user }),
     data: { id: "50", name: "test", type: 1, ...options.data },
   });
-  await vi.waitFor(() => expect(logs.join("\n")).toMatch(/command success|incidentId|event ignored/));
+  await vi.waitFor(() => expect(logs.join("\n")).toMatch(/(?:command|autocomplete) success|incidentId|event ignored/));
   await app.stop();
 }
 
@@ -198,11 +198,166 @@ describe("context", () => {
     expect(contexts[1]).toMatchObject({ guildId: null, guild: null, member: null });
   });
 
-  it("ignores other interactions, such as an autocomplete", async () => {
+  it("ignores other interactions, such as an entry point", async () => {
     const run = vi.fn();
-    await receive(createCommand({ name: "test", description: "Test", run }), { type: 4, data: { options: [] } });
+    await receive(createCommand({ name: "test", description: "Test", run }), { data: { type: 4 } });
     expect(run).not.toHaveBeenCalled();
     expect(requests).toEqual([]);
+  });
+});
+
+describe("menus", () => {
+  const resolvedMember = { roles: [], permissions: "0", flags: 0, joined_at: "2024-01-01" };
+  const target = { ...user, id: "8", username: "target" };
+
+  it.each([
+    ["a cached server", { cached: true, guild: true }],
+    ["another server", { cached: false, guild: true }],
+    ["a private message", { cached: false, guild: false }],
+  ])("reads the user of a menu in %s", async (_name, { cached, guild }) => {
+    if (cached) {
+      cacheGuild();
+    }
+    const run = vi.fn<(targetUser: unknown, targetMember: unknown) => void>();
+    await receive(createCommand({
+      user: { name: "Test user" },
+      run: (ctx) => {
+        run(ctx.targetUser, ctx.targetMember);
+        return ctx.reply("Pong");
+      },
+    }), {
+      guild,
+      data: {
+        name: "Test user",
+        type: 2,
+        target_id: target.id,
+        resolved: { users: { [target.id]: target }, ...(guild && { members: { [target.id]: resolvedMember } }) },
+      },
+    });
+
+    const [targetUser, targetMember] = run.mock.calls[0];
+    expect(targetUser).toBe(native.users.cache.get(target.id));
+    if (cached) {
+      expect(targetMember).toBeInstanceOf(GuildMember);
+    }
+    else {
+      expect(targetMember).toEqual(guild ? resolvedMember : null);
+    }
+    expect(requests).toMatchObject([{ body: { type: 4, data: { content: "Pong" } } }]);
+  });
+
+  it("reads the message of a menu", async () => {
+    const message = {
+      id: "60",
+      channel_id: "5",
+      type: 0,
+      content: "Hello",
+      author: user,
+      attachments: [],
+      embeds: [],
+      mentions: [],
+      mention_roles: [],
+      components: [],
+    };
+    const run = vi.fn<(message: unknown) => void>();
+    await receive(createCommand({ message: { name: "Test message" }, run: ctx => run(ctx.targetMessage) }), {
+      data: { name: "Test message", type: 3, target_id: message.id, resolved: { messages: { [message.id]: message } } },
+    });
+    expect(run.mock.calls[0][0]).toBeInstanceOf(Message);
+    expect(run.mock.calls[0][0]).toMatchObject({ id: "60", content: "Hello" });
+  });
+});
+
+describe("subcommands", () => {
+  const nested = (options: object[], group?: string): object => ({
+    options: group
+      ? [{ name: group, type: 2, options: [{ name: "set", type: 1, options }] }]
+      : [{ name: "set", type: 1, options }],
+  });
+
+  it.each([undefined, "config"])("runs a subcommand with its options, in the group %s", async (group) => {
+    const run = vi.fn<(value: string) => void>();
+    const set = createSubCommand({
+      name: "set",
+      description: "Set",
+      options: { value: { type: "string", description: "Value", required: true } },
+      run: ctx => run(ctx.options.value),
+    });
+    await receive(createCommand({
+      name: "test",
+      description: "Test",
+      ...(group ? { subCommandGroups: { [group]: { description: "Group", subCommands: [set] } } } : { subCommands: [set] }),
+    }), { data: nested([{ name: "value", type: types.string, value: "text" }], group) });
+    expect(run).toHaveBeenCalledExactlyOnceWith("text");
+  });
+
+  it("suggests choices for a subcommand", async () => {
+    const run = vi.fn();
+    await receive(createCommand({
+      name: "test",
+      description: "Test",
+      subCommands: [createSubCommand({
+        name: "set",
+        description: "Set",
+        options: {
+          count: { type: "integer", description: "Count", autocomplete: true },
+          name: { type: "string", description: "Name" },
+        },
+        autocomplete: {
+          count: (ctx) => {
+            run(ctx.value, ctx.options);
+            return ctx.sendChoices([1]);
+          },
+        },
+        run: () => {},
+      })],
+    }), {
+      type: 4,
+      data: nested([
+        { name: "name", type: types.string, value: "text" },
+        { name: "count", type: types.integer, value: "4", focused: true },
+      ]),
+    });
+    expect(run).toHaveBeenCalledExactlyOnceWith("4", { name: "text" });
+    expect(requests).toMatchObject([{ body: { type: 8, data: { choices: [{ name: "1", value: 1 }] } } }]);
+  });
+});
+
+describe("autocomplete", () => {
+  it("sends localized choices once, and reads the other options", async () => {
+    const results: unknown[] = [];
+    const run = vi.fn();
+    await receive(createCommand({
+      name: "test",
+      description: "Test",
+      options: {
+        query: { type: "string", description: "Query", autocomplete: true },
+        count: { type: "integer", description: "Count" },
+        user: { type: "user", description: "User" },
+      },
+      autocomplete: {
+        query: async (ctx) => {
+          run(ctx.name, ctx.value, ctx.options);
+          const choices = [{ name: "Cat", nameLocalizations: { fr: "Chat" }, value: "cat" }];
+          results.push((await ctx.sendChoices(choices))[0], (await ctx.sendChoices(choices))[0]?.metadata);
+        },
+      },
+      run: () => {},
+    }), {
+      type: 4,
+      data: {
+        options: [
+          { name: "count", type: types.integer, value: "3" },
+          { name: "user", type: types.user, value: user.id },
+          { name: "query", type: types.string, value: "ca", focused: true },
+        ],
+      },
+    });
+
+    // The number was sent as text.
+    expect(run).toHaveBeenCalledExactlyOnceWith("query", "ca", { count: 3 });
+    expect(results).toMatchObject([null, { operation: "sendChoices" }]);
+    expect(requests).toEqual([{ method: "POST", path: `/interactions/100/${TOKEN}/callback`, body: { type: 8, data: { choices: [{ name: "Cat", name_localizations: { fr: "Chat" }, value: "cat" }] } } }]);
   });
 });
 

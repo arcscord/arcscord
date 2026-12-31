@@ -3,7 +3,7 @@ import type { ApiCommand, ApiModel } from ".";
 import { FakeIngress, FakeRest } from "@arcscord/core/testing";
 import { MessageFlags } from "discord-api-types/v10";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp, createClient, createCommand } from ".";
+import { createApp, createClient, createCommand, createSubCommand } from ".";
 
 const TOKEN = "private-interaction-token";
 const CALLBACK = `/interactions/100/${TOKEN}/callback`;
@@ -137,13 +137,136 @@ describe("context", () => {
   });
 
   it.each([
-    ["an autocomplete", { type: 4 }],
-    ["a user command", { data: { type: 2 } }],
+    ["a component", { type: 3 }],
+    ["an entry point", { data: { type: 4 } }],
   ])("ignores %s", async (_name, options) => {
     const run = vi.fn();
     await receive(createCommand({ name: "test", description: "Test", run }), options);
     expect(run).not.toHaveBeenCalled();
     expect(rest.requests).toEqual([]);
+  });
+});
+
+describe("menus", () => {
+  const member = { roles: [], permissions: "0" };
+
+  it.each([
+    ["with its member", { [user.id]: member }, member],
+    ["without a member", undefined, null],
+  ])("reads the user of a menu %s", async (_name, members, targetMember) => {
+    const run = vi.fn();
+    await receive(createCommand({
+      user: { name: "Test user" },
+      run: (ctx) => {
+        run(ctx.type, ctx.targetUser, ctx.targetMember);
+        return ctx.reply("Pong");
+      },
+    }), { data: { name: "Test user", type: 2, target_id: user.id, resolved: { users: { [user.id]: user }, members } } });
+    expect(run).toHaveBeenCalledExactlyOnceWith("user", user, targetMember);
+    expect(rest.requests).toMatchObject([{ path: CALLBACK, body: { type: 4, data: { content: "Pong" } } }]);
+  });
+
+  it("reads the message of a menu", async () => {
+    const message = { id: "60", content: "Hello" };
+    const run = vi.fn();
+    await receive(createCommand({
+      message: { name: "Test message" },
+      run: ctx => run(ctx.type, ctx.targetMessage),
+    }), { data: { name: "Test message", type: 3, target_id: message.id, resolved: { messages: { [message.id]: message } } } });
+    expect(run).toHaveBeenCalledExactlyOnceWith("message", message);
+  });
+});
+
+describe("subcommands", () => {
+  const nested = (options: object[], group?: string): object => ({
+    options: group
+      ? [{ name: group, type: 2, options: [{ name: "set", type: 1, options }] }]
+      : [{ name: "set", type: 1, options }],
+  });
+
+  it.each([undefined, "config"])("runs a subcommand with its options, in the group %s", async (group) => {
+    const run = vi.fn<(value: string) => void>();
+    const set = createSubCommand({
+      name: "set",
+      description: "Set",
+      options: { value: { type: "string", description: "Value", required: true } },
+      run: ctx => run(ctx.options.value),
+    });
+    await receive(createCommand({
+      name: "test",
+      description: "Test",
+      ...(group ? { subCommandGroups: { [group]: { description: "Group", subCommands: [set] } } } : { subCommands: [set] }),
+    }), { data: nested([{ name: "value", type: types.string, value: "text" }], group) });
+    expect(run).toHaveBeenCalledExactlyOnceWith("text");
+  });
+
+  it("suggests choices for a subcommand", async () => {
+    const run = vi.fn();
+    await receive(createCommand({
+      name: "test",
+      description: "Test",
+      subCommands: [createSubCommand({
+        name: "set",
+        description: "Set",
+        options: {
+          count: { type: "integer", description: "Count", autocomplete: true },
+          name: { type: "string", description: "Name" },
+        },
+        autocomplete: {
+          count: (ctx) => {
+            run(ctx.value, ctx.options);
+            return ctx.sendChoices([1]);
+          },
+        },
+        run: () => {},
+      })],
+    }), {
+      type: 4,
+      data: nested([
+        { name: "name", type: types.string, value: "text" },
+        { name: "count", type: types.integer, value: "4", focused: true },
+      ]),
+    });
+    expect(run).toHaveBeenCalledExactlyOnceWith("4", { name: "text" });
+    expect(rest.requests).toMatchObject([{ body: { type: 8, data: { choices: [{ name: "1", value: 1 }] } } }]);
+  });
+});
+
+describe("autocomplete", () => {
+  it("sends localized choices once, and reads the other options", async () => {
+    const results: unknown[] = [];
+    const run = vi.fn();
+    await receive(createCommand({
+      name: "test",
+      description: "Test",
+      options: {
+        query: { type: "string", description: "Query", autocomplete: true },
+        count: { type: "integer", description: "Count" },
+        user: { type: "user", description: "User" },
+      },
+      autocomplete: {
+        query: async (ctx) => {
+          run(ctx.name, ctx.value, ctx.options);
+          const choices = [{ name: "Cat", nameLocalizations: { fr: "Chat" }, value: "cat" }];
+          results.push((await ctx.sendChoices(choices))[0], (await ctx.sendChoices(choices))[0]?.metadata);
+        },
+      },
+      run: () => {},
+    }), {
+      type: 4,
+      data: {
+        options: [
+          { name: "count", type: types.integer, value: "3" },
+          { name: "user", type: types.user, value: user.id },
+          { name: "query", type: types.string, value: "ca", focused: true },
+        ],
+      },
+    });
+
+    // The number was sent as text.
+    expect(run).toHaveBeenCalledExactlyOnceWith("query", "ca", { count: 3 });
+    expect(results).toMatchObject([null, { operation: "sendChoices" }]);
+    expect(rest.requests).toEqual([{ method: "POST", path: CALLBACK, auth: false, body: { type: 8, data: { choices: [{ name: "Cat", name_localizations: { fr: "Chat" }, value: "cat" }] } } }]);
   });
 });
 

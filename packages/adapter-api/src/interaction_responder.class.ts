@@ -1,5 +1,5 @@
-import type { DeferReplyOptions, InteractionResponder, RestClient, RestFile, RestRequest } from "@arcscord/core";
-import type { APIChatInputApplicationCommandInteraction, APIMessage } from "discord-api-types/v10";
+import type { DeferReplyOptions, InteractionResponder, NamedChoice, RestClient, RestFile, RestRequest } from "@arcscord/core";
+import type { APIInteraction, APIMessage } from "discord-api-types/v10";
 import type { ApiEditReply, ApiModel, ApiReply } from "./model.type";
 import { InteractionResponseType } from "discord-api-types/v10";
 
@@ -18,7 +18,7 @@ export class ApiResponder implements InteractionResponder<ApiModel> {
   /** Whether the first answer is being sent. */
   private answering = false;
 
-  constructor(interaction: APIChatInputApplicationCommandInteraction, rest: RestClient) {
+  constructor(interaction: Pick<APIInteraction, "application_id" | "id" | "token">, rest: RestClient) {
     this.rest = rest;
     this.#callbackPath = `/interactions/${interaction.id}/${interaction.token}/callback`;
     this.#webhookPath = `/webhooks/${interaction.application_id}/${interaction.token}`;
@@ -49,6 +49,17 @@ export class ApiResponder implements InteractionResponder<ApiModel> {
 
   async fetchReply(): Promise<APIMessage> {
     return await this.send({ method: "GET", path: `${this.#webhookPath}/messages/@original` }) as APIMessage;
+  }
+
+  /** Only for an autocomplete, which accepts a single answer too. */
+  async sendChoices(choices: readonly NamedChoice<number | string>[]): Promise<void> {
+    await this.answer({
+      type: InteractionResponseType.ApplicationCommandAutocompleteResult,
+      data: {
+        choices: choices.map(({ name, nameLocalizations, value }) => ({ name, name_localizations: nameLocalizations, value })),
+      },
+    });
+    this.replied = true;
   }
 
   private async answer(body: object, files?: readonly RestFile[]): Promise<void> {
