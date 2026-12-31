@@ -5,7 +5,7 @@
     "clean": "node scripts/workspace/clean.mts",
     "clean:full": "node scripts/workspace/clean.mts --dependencies",
     "build": "pnpm build:all && pnpm build:arcscord && pnpm build:adapters && pnpm build:webhooks && pnpm build:middleware",
-    "build:all": "pnpm -r --filter='./packages/*' --filter='!./packages/{arcscord,adapter-i18next,adapter-paraglide,middleware,webhooks}' run build",
+    "build:all": "pnpm -r --filter='./packages/*' --filter='!./packages/{arcscord,adapter-api,adapter-discordjs,adapter-i18next,adapter-paraglide,middleware,webhooks}' run build",
     "build:arcscord": "pnpm -r --filter='./packages/arcscord' run build",
     "build:adapters": "pnpm -r --filter='./packages/adapter-*' run build",
     "build:webhooks": "pnpm -r --filter='./packages/webhooks' run build",

@@ -22,6 +22,24 @@
         "src/**/*.ts"
       ]
     },
+    "packages/core": {
+      "entry": [
+        "src/**/index.ts"
+      ],
+      "project": [
+        "src/**/*.ts"
+      ]
+    },
+    "packages/adapter-api": {
+      "project": [
+        "src/**/*.ts"
+      ]
+    },
+    "packages/adapter-discordjs": {
+      "project": [
+        "src/**/*.ts"
+      ]
+    },
     "packages/components": {
       "entry": [
         "src/**/index.ts"
@@ -83,6 +101,11 @@
       ],
       "project": [
         "*.ts"
+      ]
+    },
+    "test/transport_conformance": {
+      "project": [
+        "src/**/*.ts"
       ]
     }
   }

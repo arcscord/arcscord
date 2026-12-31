@@ -8,6 +8,9 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 const vitest = path.join(root, "node_modules/vitest/vitest.mjs");
 const targets = [
   ["arcscord", "packages/arcscord"],
+  ["@arcscord/core", "packages/core"],
+  ["@arcscord/adapter-api", "packages/adapter-api"],
+  ["@arcscord/adapter-discordjs", "packages/adapter-discordjs"],
   ["@arcscord/adapter-i18next", "packages/adapter-i18next"],
   ["@arcscord/adapter-paraglide", "packages/adapter-paraglide"],
   ["@arcscord/better-error", "packages/better_error"],
@@ -16,6 +19,7 @@ const targets = [
   ["@arcscord/middleware", "packages/middleware"],
   ["@arcscord/webhooks", "packages/webhooks"],
   ["@arcscord/webhooks framework integrations", "test/webhooks_frameworks"],
+  ["@arcscord/core transport conformance", "test/transport_conformance"],
   ["scripts", "scripts"],
 ] as const;
 

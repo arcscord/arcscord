@@ -3,6 +3,9 @@ packages/core:
       - any-glob-to-any-file:
           - packages/arcscord/*
           - packages/arcscord/**/*
+          - packages/core/**/*
+          - packages/adapter-api/**/*
+          - packages/adapter-discordjs/**/*
 packages/components:
   - changed-files:
       - any-glob-to-any-file:
