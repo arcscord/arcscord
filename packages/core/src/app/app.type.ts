@@ -52,6 +52,12 @@ export type AppOptions<Model extends ArcModel = ArcModel> = {
    * @default 30000
    */
   startTimeout?: number;
+  /**
+   * Maximum time given to the commands in progress when the App stops or when
+   * a client is removed. Zero does not wait for them.
+   * @default 10000
+   */
+  stopTimeout?: number;
 };
 
 /** Options accepted by the `createApp` function of an adapter. */

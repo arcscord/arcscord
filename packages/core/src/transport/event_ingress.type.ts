@@ -22,7 +22,8 @@ export type ShardUpdate = ShardState & {
 /**
  * Result of a delivery, available once the event has been processed.
  *
- * - `handled`: processing completed.
+ * - `handled`: processing completed, or was given up because the App stopped.
+ *   It must not be delivered again.
  * - `failed`: processing threw. The error is already logged by the App.
  * - `rejected`: no processing was attempted. `application-mismatch` means that
  *   the source of one client delivered an event of another application.
@@ -53,6 +54,10 @@ export type EventIngress<Model extends ArcModel = ArcModel> = {
    * is aborted; `stop()` is always called afterwards.
    */
   start: (sink: EventSink<Model>, signal: AbortSignal) => Promise<void>;
-  /** Releases every resource. Must be safe after a failed or partial start. */
+  /**
+   * Releases every resource. Must be safe after a failed or partial start.
+   * It can wait for the deliveries in progress, for example to acknowledge
+   * them: they all end within the `stopTimeout` of the App.
+   */
   stop: () => Promise<void>;
 };

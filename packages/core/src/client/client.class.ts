@@ -125,6 +125,8 @@ export class Client<Model extends ArcModel = ArcModel> {
     }
     catch (cause) {
       const failure = this.createStartError(cause, options, deadline.timedOut());
+      // Some shards may already have delivered events.
+      await options.beforeRelease?.();
       const [cleanupError] = await this.release();
       if (cleanupError !== null) {
         options.sink.reportError(cleanupError);
@@ -136,6 +138,13 @@ export class Client<Model extends ArcModel = ArcModel> {
       this.onStartProgress = undefined;
       this.onForeignShard = undefined;
       deadline.clear();
+    }
+  }
+
+  /** @internal */
+  refuseEvents(): void {
+    if (this.currentState === "running" || this.currentState === "starting") {
+      this.currentState = "stopping";
     }
   }
 

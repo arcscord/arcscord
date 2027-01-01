@@ -42,7 +42,8 @@ export class ClientRegistry<Model extends ArcModel = ArcModel> implements Iterab
   }
 
   /**
-   * Stops a client, then releases its name. A client which is still being
+   * Stops a client, then releases its name. Its commands in progress have up to
+   * `stopTimeout` to finish, without any effect on the other clients. A client which is still being
    * added is aborted. A client which fails to stop stays registered.
    */
   remove(name: string): Promise<Result<Client<Model>, ArcscordError>> {

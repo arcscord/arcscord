@@ -1,5 +1,6 @@
 import type { AnyCommand, App, Client } from "@arcscord/core";
 import { Buffer } from "node:buffer";
+import { once } from "node:events";
 import { inspect } from "node:util";
 import * as api from "@arcscord/adapter-api";
 import * as discordjs from "@arcscord/adapter-discordjs";
@@ -840,6 +841,22 @@ describe.each(adapters)("$modelId commands", ({ adapter, createClient, file, oth
       expect(run).not.toHaveBeenCalled();
       expect(discord.requests).toHaveLength(1);
     });
+  });
+
+  it("lets a command answer while the App stops, then closes the connection", async () => {
+    const app = await start([ping({
+      run: async (ctx: any) => {
+        await once(ctx.signal, "abort");
+        await ctx.reply("Stopping");
+        return ctx.followUp("Done");
+      },
+    })]);
+    discord.sendInteraction("111");
+    await vi.waitFor(() => expect(diagnostics).toHaveLength(1));
+    expect(await app.stop()).toEqual([null, true]);
+    await expectSuccess();
+    expect(discord.requests).toMatchObject([{ path: CALLBACK }, { path: WEBHOOK, body: { content: "Done" } }]);
+    await vi.waitFor(() => expect(discord.openConnections).toBe(0));
   });
 
   it("publishes diagnostics about commands, autocomplete and publication", async () => {

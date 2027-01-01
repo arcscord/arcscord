@@ -506,6 +506,6 @@ describe("event routing", () => {
       await stop();
     };
     await app.stop();
-    expect(states).toEqual(["running"]);
+    expect(states).toEqual(["stopping"]);
   });
 });

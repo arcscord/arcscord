@@ -1,4 +1,4 @@
-import type { AppOptions, ArcModel, InteractionAdapter } from "..";
+import type { AppOptions, ArcModel, BaseContext, InteractionAdapter, SlashCommandContext } from "..";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App, Client, createCommandFactory } from "..";
 import { createFakeTransport, FakeIngress } from "../testing";
@@ -65,7 +65,7 @@ function createApp(options: Partial<AppOptions<TestModel>> = {}) {
   return { app, logs };
 }
 
-function command(name: string, run: () => void = () => {}) {
+function command(name: string, run: (ctx: SlashCommandContext<TestModel>) => void | Promise<void> = () => {}) {
   return createCommand({ name, description: "Test", run });
 }
 
@@ -190,5 +190,149 @@ describe("app commands", () => {
     expect(await ingress.emit({ event: { name: "other" } })).toEqual({ status: "handled" });
     expect(logs.join("\n")).toContain("event ignored");
     expect((await ingress.emit({ event: { name: "broken" } })).status).toBe("failed");
+  });
+});
+
+describe("stop with commands in progress", () => {
+  const ping = { event: { name: "command", command: "ping" } };
+  const rejected = { status: "rejected", reason: "not-running" };
+
+  /** Command which ends when the test says so, or never. */
+  function createSlowCommand() {
+    const end = Promise.withResolvers<void>();
+    const contexts: BaseContext<TestModel>[] = [];
+    const slow = command("ping", async (ctx) => {
+      contexts.push(ctx);
+      await end.promise;
+      await ctx.reply("Done");
+    });
+    return { contexts, end: end.resolve, slow };
+  }
+
+  beforeEach(() => {
+    reply.mockClear();
+  });
+
+  it("waits for them with the connection open, and refuses the others", async () => {
+    const { client, ingress } = createClient("main");
+    const { contexts, end, slow } = createSlowCommand();
+    const { app, logs } = createApp({ clients: [client], commands: [slow] });
+    await app.start();
+    const delivery = ingress.emit(ping);
+    expect(contexts[0]!.signal.aborted).toBe(false);
+
+    const stopped = app.stop();
+    await vi.waitFor(() => expect(contexts[0]!.signal.aborted).toBe(true));
+    expect([app.state, client.state, ingress.connected]).toEqual(["stopping", "stopping", true]);
+    expect(await ingress.emit(ping)).toEqual(rejected);
+
+    end();
+    expect(await stopped).toEqual([null, true]);
+    expect(await delivery).toEqual({ status: "handled" });
+    expect(reply).toHaveBeenCalledOnce();
+    expect(ingress.connected).toBe(false);
+    expect(logs.join()).not.toContain("still in progress");
+
+    await app.start();
+    await ingress.emit(ping);
+    expect(contexts[1]!.signal.aborted).toBe(false);
+    await app.stop();
+  });
+
+  it("gives up after the timeout, and tells which commands are left", async () => {
+    const { client, ingress } = createClient("main");
+    const { slow } = createSlowCommand();
+    const { app, logs } = createApp({ clients: [client], commands: [slow], stopTimeout: 20 });
+    await app.start();
+    const delivery = ingress.emit(ping);
+    expect(await app.stop()).toEqual([null, true]);
+    // A queue must not deliver it again.
+    expect(await delivery).toEqual({ status: "handled" });
+    expect(logs.join("\n")).toMatch(/still in progress after 20ms[\s\S]*ping/);
+  });
+
+  it("releases a command which waits for the stop of its own App", async () => {
+    const { client, ingress } = createClient("main");
+    const { app } = createApp({
+      clients: [client],
+      commands: [command("ping", async (ctx) => {
+        await ctx.app.stop();
+      })],
+      stopTimeout: 20,
+    });
+    await app.start();
+    expect(await ingress.emit(ping)).toEqual({ status: "handled" });
+    await vi.waitFor(() => expect(app.state).toBe("idle"));
+  });
+
+  it("does not wait with a timeout of zero, and refuses an invalid one", async () => {
+    const { client, ingress } = createClient("main");
+    const { slow } = createSlowCommand();
+    const { app } = createApp({ clients: [client], commands: [slow], stopTimeout: 0 });
+    await app.start();
+    void ingress.emit(ping);
+    expect(await app.stop()).toEqual([null, true]);
+    for (const stopTimeout of [-1, Number.NaN, Infinity]) {
+      expect(() => createApp({ stopTimeout })).toThrow("stopTimeout");
+    }
+  });
+
+  it("only stops the removed client", async () => {
+    const custom = createClient("custom");
+    const main = createClient("main");
+    const { contexts, end, slow } = createSlowCommand();
+    const run = vi.fn();
+    const { app } = createApp({ clients: [custom.client, main.client], commands: [slow, command("fast", run)] });
+    await app.start();
+    void custom.ingress.emit(ping);
+    void main.ingress.emit(ping);
+
+    const removed = app.clients.remove("custom");
+    await vi.waitFor(() => expect(contexts[0]!.signal.aborted).toBe(true));
+    expect(contexts[1]!.signal.aborted).toBe(false);
+    expect(await custom.ingress.emit(ping)).toEqual(rejected);
+    await main.ingress.emit({ event: { name: "command", command: "fast" } });
+    expect(run).toHaveBeenCalledOnce();
+    expect(app.clients.has("custom")).toBe(true);
+
+    end();
+    expect((await removed)[0]).toBeNull();
+    expect(app.clients.has("custom")).toBe(false);
+    expect([custom.ingress.connected, main.ingress.connected]).toEqual([false, true]);
+    await app.stop();
+  });
+
+  it("stops a shared ingress which waits for its deliveries", async () => {
+    const client = new Client<TestModel>({ applicationId: "1", transport: createFakeTransport<TestModel>({ modelId: "test", native: {} }) });
+    const { slow } = createSlowCommand();
+    const ingress = new FakeIngress<TestModel>();
+    const { app } = createApp({ clients: [client], commands: [slow], ingress, stopTimeout: 20 });
+    await app.start();
+    const delivery = ingress.emit({ applicationId: "1", ...ping });
+    const stop = ingress.stop.bind(ingress);
+    ingress.stop = async () => {
+      await delivery;
+      await stop();
+    };
+    expect(await app.stop()).toEqual([null, true]);
+    expect(ingress.connected).toBe(false);
+  });
+
+  it("waits for a command received while the client was still starting", async () => {
+    const { client, ingress } = createClient("main");
+    const { contexts, end, slow } = createSlowCommand();
+    const { app } = createApp({ clients: [client], commands: [slow] });
+    ingress.behavior = { type: "hang" };
+    const started = app.start();
+    await vi.waitFor(() => expect(ingress.connected).toBe(true));
+    void ingress.emit(ping);
+
+    const stopped = app.stop();
+    await vi.waitFor(() => expect(contexts[0]!.signal.aborted).toBe(true));
+    expect(ingress.connected).toBe(true);
+    end();
+    expect((await started)[0]?.code).toBe("APP_STATE_INVALID");
+    expect(await stopped).toEqual([null, true]);
+    expect(reply).toHaveBeenCalledOnce();
   });
 });

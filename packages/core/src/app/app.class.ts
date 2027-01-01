@@ -12,6 +12,7 @@ import { CommandManager } from "../command/command_manager.class";
 import { ArcscordError } from "../errors";
 import { ArcLogger, createLogger } from "../logger";
 import { createDeadline, raceAbort } from "../utils/abort";
+import { ClientSession } from "./client_session";
 
 type Operation<Model extends ArcModel>
   = | { kind: "start"; promise: Promise<Result<AppStartReport<Model>, ArcscordError>>; signal: AbortSignal }
@@ -39,11 +40,14 @@ export class App<Model extends ArcModel = ArcModel> {
   private readonly commands: CommandManager<Model> | undefined;
   private readonly onClientFailure: "abort" | "continue";
   private readonly startTimeout: number;
+  private readonly stopTimeout: number;
   private readonly registered = new Map<string, Client<Model>>();
   /** Clients being started by `clients.add()`. */
   private readonly pending = new Map<string, PendingClient<Model>>();
   private readonly removing = new Map<string, Promise<Result<Client<Model>, ArcscordError>>>();
   private readonly startFailures = new Map<Client<Model>, ArcscordError>();
+  /** Present from the start of a client until it has stopped processing events. */
+  private readonly sessions = new Map<Client<Model>, ClientSession>();
 
   private currentState: LifecycleState = "idle";
   private ingressActive = false;
@@ -61,6 +65,10 @@ export class App<Model extends ArcModel = ArcModel> {
     this.startTimeout = options.startTimeout ?? 30_000;
     if (!Number.isFinite(this.startTimeout) || this.startTimeout <= 0) {
       throw new TypeError("startTimeout must be a finite, positive number");
+    }
+    this.stopTimeout = options.stopTimeout ?? 10_000;
+    if (!Number.isFinite(this.stopTimeout) || this.stopTimeout < 0) {
+      throw new TypeError("stopTimeout must be a finite number, zero or more");
     }
 
     this.logger = createLogger(
@@ -121,7 +129,13 @@ export class App<Model extends ArcModel = ArcModel> {
     return promise;
   }
 
-  /** Stops the shared ingress, then every client. Aborts a start in progress. */
+  /**
+   * Stops the App, and aborts a start in progress. New events are refused, then
+   * the commands in progress have up to `stopTimeout` to finish before the
+   * connections are closed. `ctx.signal` tells them to hurry.
+   *
+   * A command must not wait for this promise, which waits for the command.
+   */
   stop(): Promise<Result<true, ArcscordError>> {
     this.lifecycle.abort(new Error("The App was stopped"));
     this.lifecycle = new AbortController();
@@ -258,8 +272,10 @@ export class App<Model extends ArcModel = ArcModel> {
   }
 
   private startClient(client: Client<Model>, signal: AbortSignal): Promise<Result<true, ArcscordError>> {
+    this.sessions.set(client, new ClientSession());
     return client.start({
       sink: this.createClientSink(client),
+      beforeRelease: () => this.drain(client),
       signal,
       timeoutMs: this.startTimeout,
     });
@@ -312,9 +328,27 @@ export class App<Model extends ArcModel = ArcModel> {
     return result;
   }
 
+  /** Refuses the next events of a client, then waits for those in progress. */
+  private async drain(client: Client<Model>): Promise<void> {
+    client.refuseEvents();
+    const session = this.sessions.get(client);
+    const abandoned = await session?.drain(new Error(`Client "${client.name}" is stopping`), this.stopTimeout);
+    this.sessions.delete(client);
+    if (abandoned) {
+      this.logger.warn(`events still in progress after ${this.stopTimeout}ms: the client stops without them`, {
+        client: client.name,
+        events: abandoned,
+        commands: this.commands?.listRunning(client),
+      });
+    }
+  }
+
   /** Stops the ingress first so that no event reaches a stopped client. */
   private async shutdown(): Promise<Result<true, ArcscordError>> {
     const failures: ArcscordError[] = [];
+    const clients = [...this.registered.values()];
+    // At the same time as the ingress, which may wait for its deliveries before it stops.
+    const drained = Promise.all(clients.map(client => this.drain(client)));
 
     if (this.ingress && this.ingressActive) {
       try {
@@ -331,7 +365,8 @@ export class App<Model extends ArcModel = ArcModel> {
       }
     }
 
-    const results = await Promise.all([...this.registered.values()].map(client => client.stop()));
+    await drained;
+    const results = await Promise.all(clients.map(client => client.stop()));
     for (const [failure] of results) {
       if (failure !== null) {
         failures.push(failure);
@@ -417,6 +452,7 @@ export class App<Model extends ArcModel = ArcModel> {
   }
 
   private async runRemoval(client: Client<Model>): Promise<Result<Client<Model>, ArcscordError>> {
+    await this.drain(client);
     const [failure] = await client.stop();
     if (failure !== null) {
       return error(failure);
@@ -546,7 +582,8 @@ export class App<Model extends ArcModel = ArcModel> {
   }
 
   private async deliver(client: Client<Model>, incoming: IncomingEvent<Model>): Promise<EventDelivery> {
-    if (client.state !== "running" && client.state !== "starting") {
+    const session = this.sessions.get(client);
+    if (!session || (client.state !== "running" && client.state !== "starting")) {
       return { status: "rejected", reason: "not-running" };
     }
     if (this.isForeign(client, incoming.applicationId)) {
@@ -558,12 +595,16 @@ export class App<Model extends ArcModel = ArcModel> {
       return { status: "rejected", reason: "application-mismatch" };
     }
 
+    return session.track(this.process({ app: this, client, shard: incoming.shard, signal: session.signal }, incoming.event));
+  }
+
+  private async process(context: BaseContext<Model>, event: Model["event"]): Promise<EventDelivery> {
     try {
-      await this.dispatch({ app: this, client, shard: incoming.shard }, incoming.event);
+      await this.dispatch(context, event);
       return { status: "handled" };
     }
     catch (cause) {
-      this.logger.logError(cause, { client: client.name, event: incoming.event.name });
+      this.logger.logError(cause, { client: context.client.name, event: event.name });
       return { status: "failed", error: cause };
     }
   }

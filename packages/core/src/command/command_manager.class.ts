@@ -53,6 +53,7 @@ export class CommandManager<Model extends ArcModel = ArcModel> {
   private readonly registry: CommandRegistry<Model>;
   private readonly executionHandlers: readonly CommandExecutionHandler<Model>[];
   private readonly errorMessage: CommandErrorMessage<Model> | false | undefined;
+  private readonly running = new Set<{ client: Client<Model>; command: string; interactionId: string }>();
 
   constructor(options: CommandManagerOptions<Model>) {
     this.adapter = options.adapter;
@@ -103,13 +104,27 @@ export class CommandManager<Model extends ArcModel = ArcModel> {
     };
     const resolved = this.resolve(origin.client, incoming);
 
-    if (incoming.type === "autocomplete") {
-      await this.suggest(origin, incoming, resolved, meta);
+    const entry = { client: origin.client, command: name, interactionId: incoming.interactionId };
+    this.running.add(entry);
+    try {
+      if (incoming.type === "autocomplete") {
+        await this.suggest(origin, incoming, resolved, meta);
+      }
+      else {
+        await this.execute(origin, incoming, resolved, meta);
+      }
     }
-    else {
-      await this.execute(origin, incoming, resolved, meta);
+    finally {
+      this.running.delete(entry);
     }
     return true;
+  }
+
+  /** Commands and autocompletes in progress for a client. */
+  listRunning(client: Client<Model>): { command: string; interactionId: string }[] {
+    return [...this.running]
+      .filter(entry => entry.client === client)
+      .map(({ command, interactionId }) => ({ command, interactionId }));
   }
 
   /** Finds a command without any request to Discord. */

@@ -118,9 +118,10 @@ function readInteraction(event: TestModel["event"]): IncomingAutocomplete<TestMo
 
 const client = new Client<TestModel>({ transport: createFakeTransport<TestModel>({ modelId: "test", native: {} }) });
 const app = new App<TestModel>({ modelId: "test" });
+const { signal } = new AbortController();
 
 function handle(command: string, options: Omit<TestModel["event"], "command" | "name"> = {}): Promise<boolean> {
-  return manager.handle({ app, client }, { name: "command", command, ...options });
+  return manager.handle({ app, client, signal }, { name: "command", command, ...options });
 }
 
 function load(...commands: Parameters<typeof manager.load>[0]): void {
@@ -271,7 +272,7 @@ describe("load", () => {
 
 describe("handle", () => {
   it("ignores other events", async () => {
-    expect(await manager.handle({ app, client }, { name: "other" })).toBe(false);
+    expect(await manager.handle({ app, client, signal }, { name: "other" })).toBe(false);
     expect(sent).toEqual([]);
   });
 

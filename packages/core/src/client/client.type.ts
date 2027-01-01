@@ -32,4 +32,6 @@ export type ClientStartOptions<Model extends ArcModel> = {
   sink: EventSink<Model>;
   signal: AbortSignal;
   timeoutMs: number;
+  /** Called when the start fails, before the connection is closed. */
+  beforeRelease?: () => Promise<void>;
 };
