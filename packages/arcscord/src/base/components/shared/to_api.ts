@@ -132,7 +132,7 @@ function apiSelectMenuToData(
     customId: selectMenu.custom_id,
     placeholder: selectMenu.placeholder,
     disabled: selectMenu.disabled,
-    required: selectMenu.required ? true as const : undefined,
+    required: selectMenu.required,
     minValues: selectMenu.min_values,
     maxValues: selectMenu.max_values,
   };
@@ -216,7 +216,7 @@ export function selectMenuToAPI(
       customId: selectMenu.customId,
       placeholder: selectMenu.placeholder,
       disabled: selectMenu.disabled,
-      required: selectMenu.required ? true : undefined,
+      required: selectMenu.required,
       minValues: selectMenu.minValues,
       maxValues: selectMenu.maxValues,
       options: selectMenuOptionsToAPI(selectMenu.options),
@@ -229,15 +229,14 @@ export function selectMenuToAPI(
       customId: selectMenu.customId,
       placeholder: selectMenu.placeholder,
       disabled: selectMenu.disabled,
-      required: selectMenu.required ? true : undefined,
+      required: selectMenu.required,
       minValues: selectMenu.minValues,
       maxValues: selectMenu.maxValues,
       defaultValues: selectMenu.defaultValues as // fix error with enum
       | APISelectMenuDefaultValue<DJSSelectMenuDefaultValueType.Channel>[]
       | undefined,
-      channelTypes: selectMenu.channelTypes
-        ? selectMenu.channelTypes.map(type => channelTypeEnum[type])
-        : undefined,
+      // Modal fields are converted twice, so the types can already be Discord values.
+      channelTypes: selectMenu.channelTypes?.map(type => typeof type === "number" ? type : channelTypeEnum[type]),
     };
   }
 
@@ -247,7 +246,7 @@ export function selectMenuToAPI(
       customId: selectMenu.customId,
       placeholder: selectMenu.placeholder,
       disabled: selectMenu.disabled,
-      required: selectMenu.required ? true : undefined,
+      required: selectMenu.required,
       minValues: selectMenu.minValues,
       maxValues: selectMenu.maxValues,
       defaultValues: selectMenu.defaultValues as
@@ -262,7 +261,7 @@ export function selectMenuToAPI(
       customId: selectMenu.customId,
       placeholder: selectMenu.placeholder,
       disabled: selectMenu.disabled,
-      required: selectMenu.required ? true : undefined,
+      required: selectMenu.required,
       minValues: selectMenu.minValues,
       maxValues: selectMenu.maxValues,
       defaultValues: selectMenu.defaultValues as
@@ -276,7 +275,7 @@ export function selectMenuToAPI(
     customId: selectMenu.customId,
     placeholder: selectMenu.placeholder,
     disabled: selectMenu.disabled,
-    required: selectMenu.required ? true : undefined,
+    required: selectMenu.required,
     minValues: selectMenu.minValues,
     maxValues: selectMenu.maxValues,
     defaultValues: selectMenu.defaultValues as
