@@ -184,7 +184,7 @@ export class CommandManager<Model extends ArcModel = ArcModel> {
       [deferError] = await context.deferReply(command.defer === "ephemeral" ? { flags: MessageFlags.Ephemeral } : {});
     }
 
-    const infos: CommandExecutionInfos<Model> = {
+    const getInfos = (): CommandExecutionInfos<Model> => ({
       ...origin,
       commandName: meta.command,
       type: incoming.type,
@@ -197,15 +197,18 @@ export class CommandManager<Model extends ArcModel = ArcModel> {
       locale: incoming.locale,
       command,
       context: context ?? undefined,
-    };
-    const outcome = await runExecutionChain(this.executionHandlers, { ...infos, ...controls }, async () => {
+    });
+    const run = async (): Promise<CommandOutcome> => {
       const failure = invalid ?? deferError;
       if (failure !== null) {
         return controls.complete({ status: "failure", failure });
       }
       const exit = await runCommand(command!, context!);
       return exit.status === "cancelled" ? controls.cancel() : controls.complete(exit);
-    }, hidden => void this.logOutcome(hidden, meta));
+    };
+    const outcome = this.executionHandlers.length === 0
+      ? await run()
+      : await runExecutionChain(this.executionHandlers, { ...getInfos(), ...controls }, run, hidden => void this.logOutcome(hidden, meta));
 
     const failed = this.logOutcome(outcome, meta);
     if (failed) {
@@ -216,7 +219,7 @@ export class CommandManager<Model extends ArcModel = ArcModel> {
     }
     // When the defer fails, Discord may have accepted it, so no other answer is attempted.
     if (failed && deferError === null) {
-      await this.sendErrorMessage(incoming, { ...infos, ...failed }, meta);
+      await this.sendErrorMessage(incoming, { ...getInfos(), ...failed }, meta);
     }
   }
 

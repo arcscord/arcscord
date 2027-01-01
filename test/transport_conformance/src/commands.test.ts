@@ -843,20 +843,106 @@ describe.each(adapters)("$modelId commands", ({ adapter, createClient, file, oth
     });
   });
 
-  it("lets a command answer while the App stops, then closes the connection", async () => {
-    const app = await start([ping({
+  it("gives methods which can be taken out of the context", async () => {
+    const states: unknown[] = [];
+    await use({
       run: async (ctx: any) => {
-        await once(ctx.signal, "abort");
-        await ctx.reply("Stopping");
-        return ctx.followUp("Done");
+        const { inGuild, ok, reply } = ctx;
+        states.push(ctx.replied, inGuild());
+        await reply("Pong");
+        states.push(ctx.replied);
+        return ok("done");
       },
-    })]);
-    discord.sendInteraction("111");
-    await vi.waitFor(() => expect(diagnostics).toHaveLength(1));
-    expect(await app.stop()).toEqual([null, true]);
+    });
     await expectSuccess();
-    expect(discord.requests).toMatchObject([{ path: CALLBACK }, { path: WEBHOOK, body: { content: "Done" } }]);
-    await vi.waitFor(() => expect(discord.openConnections).toBe(0));
+    expect(states).toEqual([false, false, true]);
+  });
+
+  describe("stop", () => {
+    /** Waits until the App stops, then answers. */
+    const answerLate = async (ctx: any): Promise<unknown> => {
+      await once(ctx.signal, "abort");
+      await ctx.editReply(ctx.client.name);
+      return ctx.followUp("Done");
+    };
+
+    async function expectStarted(count: number): Promise<void> {
+      await vi.waitFor(() => expect(diagnostics.filter(({ phase }) => phase === "start")).toHaveLength(count));
+    }
+
+    it("lets a command answer, then closes the connection and can start again", async () => {
+      const app = await start([ping({ defer: true, run: answerLate })]);
+      for (const id of ["1", "2"]) {
+        discord.requests.length = 0;
+        discord.sendInteraction("111", { id });
+        await vi.waitFor(() => expect(discord.requests).toHaveLength(1));
+        expect(await app.stop()).toEqual([null, true]);
+        expect(discord.requests).toMatchObject([
+          { body: { type: 5 } },
+          { method: "PATCH", body: { content: "token-a" } },
+          { method: "POST", path: WEBHOOK, body: { content: "Done" } },
+        ]);
+        await vi.waitFor(() => expect(discord.openConnections).toBe(0));
+        expect((await app.start())[0]).toBeNull();
+      }
+      expect(logs.join("\n")).not.toContain("still in progress");
+    });
+
+    it("lets an autocomplete answer", async () => {
+      const app = await start([ping({
+        options: { query: { type: "string", description: "Query", autocomplete: true } },
+        autocomplete: {
+          query: async (ctx: any) => {
+            await once(ctx.signal, "abort");
+            return ctx.sendChoices(["a"]);
+          },
+        },
+        run: () => {},
+      })]);
+      discord.sendInteraction("111", { type: 4, data: { options: [{ name: "query", type: 3, value: "", focused: true }] } });
+      await expectStarted(1);
+      expect(await app.stop()).toEqual([null, true]);
+      expect(discord.requests).toMatchObject([{ path: CALLBACK, body: { type: 8 } }]);
+    });
+
+    it("does not run the commands received meanwhile", async () => {
+      const end = Promise.withResolvers<void>();
+      const run = vi.fn(() => end.promise);
+      const app = await start([ping({ run })]);
+      discord.sendInteraction("111", { id: "1" });
+      await expectStarted(1);
+      const stopped = app.stop();
+      discord.sendInteraction("111", { id: "2" });
+      await new Promise(resolve => setTimeout(resolve, 50));
+      end.resolve();
+      expect(await stopped).toEqual([null, true]);
+      expect(run).toHaveBeenCalledOnce();
+    });
+
+    it("gives up a command which never ends", async () => {
+      const app = await start([ping({ run: () => new Promise(() => {}) })], undefined, { stopTimeout: 50 });
+      discord.sendInteraction("111");
+      await expectStarted(1);
+      expect(await app.stop()).toEqual([null, true]);
+      await vi.waitFor(() => expect(discord.openConnections).toBe(0));
+      expect(logs.join("\n")).toContain("still in progress after 50ms");
+    });
+
+    it("waits for the commands of a removed bot, while the other one works", async () => {
+      const app = await start([
+        ping({ defer: true, run: answerLate }),
+        ping({ name: "fast", run: (ctx: any) => ctx.reply(ctx.client.name) }),
+      ], ["token-a", "token-b"]);
+      discord.sendInteraction("222", { id: "1" });
+      await vi.waitFor(() => expect(discord.requests).toHaveLength(1));
+      expect((await app.clients.remove("token-b"))[0]).toBeNull();
+      expect(discord.requests.slice(1)).toMatchObject([{ body: { content: "token-b" } }, { body: { content: "Done" } }]);
+      await vi.waitFor(() => expect(discord.openConnections).toBe(1));
+
+      discord.sendInteraction("111", { id: "2", data: { name: "fast" } });
+      await vi.waitFor(() => expect(discord.requests).toHaveLength(4));
+      expect(discord.requests[3]).toMatchObject({ body: { data: { content: "token-a" } } });
+    });
   });
 
   it("publishes diagnostics about commands, autocomplete and publication", async () => {
