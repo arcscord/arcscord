@@ -17,7 +17,7 @@
     "typecheck:scripts": "tsc --project scripts/tsconfig.json --noEmit",
     "test": "node scripts/ci/test.mts",
     "test:live": "pnpm --filter @arcscord/live-discord run live",
-    "test:live:interactive": "LIVE_INTERACTIVE=1 pnpm --filter @arcscord/live-discord run live src/interactions.live.ts src/commands.live.ts",
+    "test:live:interactive": "LIVE_INTERACTIVE=1 pnpm --filter @arcscord/live-discord run live src/interactions.live.ts src/commands.live.ts src/command_surfaces.live.ts",
     "test:test-bot": "pnpm -r --filter '@arcscord/test-bot' run start",
     "test:test-bot:bun": "pnpm --filter @arcscord/test-bot run start:bun",
     "test:components-bot": "pnpm --filter @arcscord/components-test-bot run start",
