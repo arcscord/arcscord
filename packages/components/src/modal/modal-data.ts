@@ -53,7 +53,7 @@ export type CheckboxComponentData = BaseComponentData & {
   default?: boolean;
 };
 
-/** Data of a color picker, which Discord has in preview. */
+/** Data of a color picker. */
 export type ColorPickerComponentData = BaseComponentData & {
   type: ComponentType.ColorPicker;
   customId: string;

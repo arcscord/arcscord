@@ -5,6 +5,7 @@ import {
   modalChannelSelect,
   modalCheckbox,
   modalCheckboxGroup,
+  modalColorPicker,
   modalFileUpload,
   modalMentionableSelect,
   modalRadioGroup,
@@ -30,6 +31,7 @@ describe("modal fields", () => {
       file: modalFileUpload({ label: "File", fileTypes: ["image"] }),
       radio: modalRadioGroup({ label: "Radio", options: ["a", "b"] }),
       group: modalCheckboxGroup({ label: "Group", options: ["a"] }),
+      color: modalColorPicker({ label: "Color", default: 0xFF0000, required: false }),
       checkbox: modalCheckbox({ label: "Checkbox", description: "Yes?", default: true }),
     });
     const options = [{ label: "a", value: "a" }];
@@ -43,6 +45,7 @@ describe("modal fields", () => {
       { type: ComponentType.FileUpload, custom_id: "file", file_types: ["image"] },
       { type: ComponentType.RadioGroup, custom_id: "radio", options: [...options, { label: "b", value: "b" }] },
       { type: ComponentType.CheckboxGroup, custom_id: "group", options },
+      { type: ComponentType.ColorPicker, custom_id: "color", default: 0xFF0000, required: false },
       { type: ComponentType.Checkbox, custom_id: "checkbox", default: true },
     ]);
     expect(fields.checkbox.label()).toMatchObject({ type: ComponentType.Label, label: "Checkbox", description: "Yes?" });

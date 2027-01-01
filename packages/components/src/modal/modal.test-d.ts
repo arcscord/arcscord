@@ -25,6 +25,7 @@ import { describe, expectTypeOf, it } from "vitest";
 import {
   createModalFields,
   modalCheckbox,
+  modalColorPicker,
   modalRadioGroup,
   modalStringSelect,
   modalTextInput,
@@ -66,6 +67,7 @@ describe("modal field types", () => {
     member: modalUserSelect({ label: "Member", required: false }),
     level: modalRadioGroup({ label: "Level", options: ["low", "high"] }),
     sure: modalCheckbox({ label: "Sure?" }),
+    color: modalColorPicker({ label: "Color", required: false }),
   });
 
   it("keeps what the core needs to infer values", () => {
@@ -74,6 +76,7 @@ describe("modal field types", () => {
     expectTypeOf(fields.kind.definition.options).toEqualTypeOf<readonly ["bug", { readonly label: "Idea"; readonly value: "idea" }]>();
     expectTypeOf(fields.member.definition.required).toEqualTypeOf<false>();
     expectTypeOf(fields.member.definition.type).toEqualTypeOf<"user">();
+    expectTypeOf(fields.color.definition).toEqualTypeOf<{ readonly label: "Color"; readonly required: false } & { readonly type: "color" }>();
     expectTypeOf(fields.reason.definition).toExtend<ModalFieldDefinition>();
     expectTypeOf(fields.reason.label()).toEqualTypeOf<APILabelComponent>();
   });
@@ -86,6 +89,8 @@ describe("modal field types", () => {
     fields.kind.label({ options: { other: { label: "Autre" } } });
     // @ts-expect-error A menu has no written value.
     fields.member.label({ value: "…" });
+    // @ts-expect-error A color picker has no placeholder.
+    fields.color.label({ placeholder: "…" });
     // @ts-expect-error A checkbox has no placeholder.
     fields.sure.label({ placeholder: "…" });
   });

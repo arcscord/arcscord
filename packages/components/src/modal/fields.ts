@@ -102,6 +102,13 @@ export type ModalCheckboxField = FieldText & {
   readonly default?: boolean;
 };
 
+/** A color, as an RGB integer. */
+export type ModalColorField = FieldOptions & {
+  readonly type: "color";
+  /** Color selected when the modal opens, from `0x000000` to `0xFFFFFF`. */
+  readonly default?: number;
+};
+
 /**
  * Description of one modal field: its type, its options, and its text.
  * It holds no logic, so the value type of a field can be inferred from it.
@@ -110,6 +117,7 @@ export type ModalFieldDefinition
   = | ModalChannelField
     | ModalCheckboxField
     | ModalCheckboxGroupField
+    | ModalColorField
     | ModalFileField
     | ModalMentionableField
     | ModalRadioField
@@ -200,6 +208,13 @@ export function modalCheckbox<const Options extends FieldHelperOptions<ModalChec
   return { ...options, type: "checkbox" };
 }
 
+/** Creates a color picker. */
+export function modalColorPicker<const Options extends FieldHelperOptions<ModalColorField>>(
+  options: KnownKeys<Options, ModalColorField>,
+): Options & { readonly type: "color" } {
+  return { ...options, type: "color" };
+}
+
 /** Texts of one option that can change each time the modal is shown. */
 export type ModalOptionOverride = {
   readonly label?: string;
@@ -234,6 +249,7 @@ const fieldComponentTypes = {
   channel: ComponentType.ChannelSelect,
   checkbox: ComponentType.Checkbox,
   checkboxGroup: ComponentType.CheckboxGroup,
+  color: ComponentType.ColorPicker,
   file: ComponentType.FileUpload,
   mentionable: ComponentType.MentionableSelect,
   radio: ComponentType.RadioGroup,
