@@ -186,6 +186,10 @@ describe("component builders", () => {
     });
   });
 
+  it("keeps required: false from discord.js select menu builders", () => {
+    expect(selectMenuToAPI(new UserSelectMenuBuilder().setCustomId("user").setRequired(false)).required).toBe(false);
+  });
+
   it("builds select menu action rows from discord.js select menu builders", () => {
     const stringSelect = new StringSelectMenuBuilder()
       .setCustomId("status")

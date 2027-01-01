@@ -1,4 +1,5 @@
 import type {
+  ChannelSelectMenuComponentData,
   RadioGroupComponentData,
   StringSelectMenuComponentData,
   TextInputComponentData,
@@ -6,7 +7,10 @@ import type {
 } from "discord.js";
 import { describe, expect, it } from "vitest";
 import {
+  modalChannelSelect,
+  modalMentionableSelect,
   modalRadioGroup,
+  modalRoleSelect,
   modalStringSelect,
   modalTextInput,
   modalUserSelect,
@@ -93,5 +97,30 @@ describe("modalUserSelect label() overrides", () => {
   it("overrides the placeholder", () => {
     const component = field.label({ label: "Propriétaire", placeholder: "Choisir" }).component as UserSelectMenuComponentData;
     expect(component.placeholder).toBe("Choisir");
+  });
+});
+
+describe("modal select required", () => {
+  const builders = {
+    string: (required?: boolean) => modalStringSelect({ label: "S", options: ["a"], required }),
+    user: (required?: boolean) => modalUserSelect({ label: "U", required }),
+    role: (required?: boolean) => modalRoleSelect({ label: "R", required }),
+    mentionable: (required?: boolean) => modalMentionableSelect({ label: "M", required }),
+    channel: (required?: boolean) => modalChannelSelect({ label: "C", required }),
+  };
+
+  it.each(Object.entries(builders))("preserves required on the %s select", (_type, build) => {
+    for (const required of [false, true, undefined]) {
+      const component = build(required).withCustomId("x").label().component;
+      expect((component as UserSelectMenuComponentData).required).toBe(required);
+    }
+  });
+});
+
+describe("modalChannelSelect channelTypes", () => {
+  it("converts channel type names to Discord values", () => {
+    const field = modalChannelSelect({ label: "C", channelTypes: ["guildText", "guildVoice"] });
+    const component = field.withCustomId("x").label().component as ChannelSelectMenuComponentData;
+    expect(component.channelTypes).toEqual([0, 2]);
   });
 });
