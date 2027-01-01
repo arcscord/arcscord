@@ -66,13 +66,14 @@ const packages: Record<LocalPackageName, LocalPackage> = {
   },
 };
 
-// Which packages each consumer fixture installs from its own `vendor/`. They test
-// Arcscord V1, which uses the published `@arcscord/components` 1.x.
+// Which packages each consumer fixture installs from its own `vendor/`. Those of
+// Arcscord V1 use the published `@arcscord/components` 1.x.
 const consumers: { dir: string; packages: LocalPackageName[] }[] = [
   { dir: "test/compat/bun-consumer/", packages: ["error", "webhooks", "arcscord"] },
   { dir: "test/compat/typescript-consumer/", packages: ["error", "webhooks", "arcscord", "middleware"] },
   { dir: "test/compat/node-consumer/", packages: ["error", "webhooks", "arcscord"] },
   { dir: "test/compat/webhooks-consumer/", packages: ["webhooks"] },
+  { dir: "test/compat/components-consumer/", packages: ["components"] },
 ];
 
 function runPnpm(args: readonly string[], cwd: URL): void {

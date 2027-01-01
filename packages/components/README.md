@@ -9,89 +9,107 @@
 [![npm version](https://badge.fury.io/js/@arcscord%2Fcomponents.svg)](https://www.npmjs.com/package/@arcscord/components)
 [![Discord](https://discord.com/api/guilds/1012097557532528791/widget.png?style=shield)](https://discord.gg/4geBanVWGR)
 
-Standalone, typed helpers for building Discord Components V2 messages. The package depends only on Discord.js and `discord-api-types`; it does not require the Arcscord framework.
+Typed helpers that build Discord messages and modals, and check them before they are sent. They return plain Discord API data, so they work with Discord.js, with another library, or with direct HTTP requests. The package only depends on `discord-api-types`.
 
-## Using the helpers through Arcscord
+Coming from version 1? Read the [migration guide](https://github.com/arcscord/arcscord/blob/main/packages/components/MIGRATION.md).
 
-Arcscord re-exports the complete Components V2 API. An Arcscord bot can import the helpers from the framework without installing this package separately:
-
-```ts
-import { actionRow, container, text, v2Message } from "arcscord";
-
-await ctx.reply(v2Message(
-  container(
-    text("## Ready"),
-    actionRow(confirmButton.build()),
-  ),
-));
-```
-
-## Standalone installation
+## Installation
 
 ```sh
-pnpm add @arcscord/components discord.js
+pnpm add @arcscord/components
 ```
 
-## Standalone usage with Discord.js
+The Arcscord 2 adapters, `@arcscord/adapter-discordjs` and `@arcscord/adapter-api`, already export every helper, with a `v2Message` that knows their message options. Arcscord 1 exports version 1 of this package.
+
+## Messages
 
 ```ts
+import type { InteractionReplyOptions } from "discord.js";
 import {
   accessory,
   actionRow,
+  button,
   container,
+  createV2Message,
+  linkButton,
   section,
   separator,
-  thumbnail,
-  v2Message,
+  stringSelectMenu,
 } from "@arcscord/components";
-import { ButtonBuilder, ButtonStyle } from "discord.js";
 
-const payload = v2Message(
+const v2Message = createV2Message<InteractionReplyOptions>();
+
+await interaction.reply(v2Message(
+  { allowedMentions: { parse: [] } },
   container(
     { accentColor: 0x5865F2 },
     "## Support",
     section(
-      "Open a support request.",
-      accessory(thumbnail({ media: { url: "https://example.com/support.png" } })),
+      "Read the documentation first.",
+      accessory(linkButton({ url: "https://example.com", label: "Documentation" })),
     ),
     separator({ divider: true, spacing: "large" }),
-    actionRow(
-      new ButtonBuilder()
-        .setCustomId("support")
-        .setLabel("Open")
-        .setStyle(ButtonStyle.Primary),
-    ),
+    actionRow(button({ customId: "open", label: "Open a request", style: "primary" })),
+    actionRow(stringSelectMenu({ customId: "kind", options: ["Bug", { label: "New idea", value: "idea" }] })),
   ),
-);
-```
-
-This example does not require an Arcscord client, context, manager, or error package. Pass the result to any compatible Discord.js reply or edit method. `v2Message` adds `MessageFlags.IsComponentsV2` automatically.
-
-When converting an existing legacy message, pass the reset values required by Discord before the first component. The returned `MessageV2MigrationReplyOptions` preserves them in the edit payload:
-
-```ts
-await message.edit(v2Message(
-  { content: null, embeds: [], stickers: [] },
-  "Replacement Components V2 content",
 ));
 ```
+
+The options are optional, and the `IsComponentsV2` flag is added for you.
+
+`createV2Message<Options>()` checks the options of one message type of your library. The `v2Message` exported by this package does not know that library: it returns the options unchanged, so it cannot report a misspelled one.
+
+To edit a message that used the old fields, clear them in the options:
+
+```ts
+await message.edit(v2Message({ content: null, embeds: [] }, "New content"));
+```
+
+Discord.js sends this data as it is. This is not guaranteed for a client with a custom `jsonTransformer`.
+
+## Modals
+
+```ts
+import { buildModal, createModalFields, modalTextInput, modalUserSelect } from "@arcscord/components";
+
+const fields = createModalFields({
+  reason: modalTextInput({ label: "Reason", style: "paragraph" }),
+  member: modalUserSelect({ label: "Member", required: false }),
+});
+
+await interaction.showModal(buildModal({
+  title: "Report",
+  customId: "report",
+  components: [
+    "Tell us what happened.",
+    fields.reason.label(),
+    fields.member.label({ label: "Who was it?" }),
+  ],
+}));
+```
+
+- The name of a field is its `custom_id`. Fields are checked when they are created.
+- A field is required unless it has `required: false`. A single checkbox is never required.
+- `label()` creates the component and its label. Its argument replaces texts for one display, for example to translate them.
+- To read the answers, use your library. With Discord.js: `interaction.fields.getTextInputValue("reason")`.
+
+There is a helper for each modal component: `modalTextInput`, `modalStringSelect`, `modalUserSelect`, `modalRoleSelect`, `modalMentionableSelect`, `modalChannelSelect`, `modalFileUpload`, `modalRadioGroup`, `modalCheckboxGroup`, `modalCheckbox`, and `modalColorPicker`. Use `modalLabel({ label, component })` for a component that you already have as data or as a builder.
 
 ## Accepted inputs
 
 Nested components accept:
 
-- Discord.js `*ComponentData` objects;
-- official Discord.js builders;
-- raw `API*Component` objects from `discord-api-types`;
+- the objects returned by the helpers;
+- raw API objects, such as `APIContainerComponent`;
+- camelCase data, such as the `*ComponentData` objects of Discord.js;
+- builders, or any object whose `toJSON()` returns API data;
 - strings wherever a text display is allowed.
 
-Builders and raw API objects are recursively normalized to Discord.js camelCase component data. `actionRow` accepts either one to five buttons and overflow menus combined, or exactly one string, user, role, mentionable, or channel select menu. Existing action rows can also be passed directly to `container` or `v2Message`.
+The result is always new API data, with snake_case fields such as `custom_id`.
 
-`container()` only constructs a new container from options and children. Pass a complete `ContainerBuilder`, Discord.js container datum, or raw `APIContainerComponent` directly to `v2Message()`, or normalize it explicitly with `validateContainer()`.
+`container()` only creates a container from options and children. Pass a complete container, such as a `ContainerBuilder`, directly to `v2Message()`.
 
 ## Overflow menus and collapsibles
-
-These components require Discord.js 14.29 or newer. `discord-api-types` still marks them as unstable, so their API may change.
 
 ```ts
 import { actionRow, collapsible, menuActionItem, overflowMenu, v2Message } from "@arcscord/components";
@@ -118,33 +136,28 @@ const payload = v2Message(
 
 Both helpers also accept options first, as in `collapsible({ id: 1 }, ...)`, or a single object with `groups` or `items`, which suits lists built dynamically.
 
-An overflow menu holds one to eight groups and at most eight items in total. A collapsible holds one to ten items, each with at least one child. Clicking a menu item emits a Discord.js `MenuActionItemInteraction`. Thumbnails also accept a `size`: `"largeResponsive"` (default), `"large"`, `"mediumResponsive"`, `"medium"`, or `"small"`.
+An overflow menu holds one to eight groups and at most eight items in total. A collapsible holds one to ten items, each with at least one child. With Discord.js, 14.29 or newer, clicking a menu item emits a `MenuActionItemInteraction`. Thumbnails also accept a `size`: `"largeResponsive"` (default), `"large"`, `"mediumResponsive"`, `"medium"`, or `"small"`.
 
-## Runtime validation
+## Validation
 
-Every helper runs a single serialization, normalization, and validation pipeline before returning. Invalid component fields, nesting, protocol restrictions, cardinalities, duplicate component/custom IDs or select values, unsupported message flags, messages containing more than 40 total components, and messages exceeding 4,000 cumulative Text Display characters fail locally instead of being sent to Discord. Containers accept up to 40 direct children, subject to the same recursive 40-component message limit.
+Every helper checks its result: fields and their limits, nesting, duplicate IDs, the 40 components and 4,000 characters allowed in a message, and the 5 components allowed in a modal. An invalid component throws a `MessageComponentValidationError` instead of being refused by Discord.
 
-Component type errors stay neutral: `unexpected-component-type` reports a discriminator outside the accepted set, while `component-placement` reports a known Discord component used at an invalid nesting location. Neither error assumes whether the input is a typo or an API addition.
-
-The same pipeline is available through named exports such as `validateButton`, `validateSection`, `validateContainer`, and `validateV2Message`. Successful calls return newly constructed, recursively normalized Discord.js camelCase data. A failed call throws `MessageComponentValidationError`, whose `rule`, `path`, `componentType`, and `details` fields can be used for structured reporting:
+The same checks exist as functions: `validateButton`, `validateContainer`, `validateV2Message`, `validateModal`, and so on. They return new API data.
 
 ```ts
-import {
-  isMessageComponentValidationError,
-  validateV2Message,
-} from "@arcscord/components";
+import { isMessageComponentValidationError, validateContainer } from "@arcscord/components";
 
 try {
-  validateV2Message(payload);
+  validateContainer({ type: 17, components: [] });
 }
 catch (error) {
   if (isMessageComponentValidationError(error)) {
-    console.error(error.rule, error.path);
+    console.error(error.rule, error.path, error.details);
   }
 }
 ```
 
-`arcscord` directly re-exports these functions, so direct calls preserve the same `MessageComponentValidationError`, function identity, overloads, and editor documentation. When the error crosses an Arcscord command, component, event, or middleware execution boundary, the framework converts the defect into an `ArcscordError` with code `MESSAGE_COMPONENT_VALIDATION_FAILED`. Use `normalizeArcscordError(error)` when the same conversion is needed manually. The standalone package has no dependency on Arcscord's error packages.
+`path` uses camelCase names, such as `message.components[0].customId`. Two rules are about component types: `unexpected-component-type` for a type that does not exist, and `component-placement` for a component which is not allowed there.
 
 ## Nesting
 
@@ -157,5 +170,5 @@ catch (error) {
 | `actionRow` | one to five buttons and overflow menus combined, or exactly one select menu |
 | `overflowMenu` | one to eight groups of menu action items |
 | `collapsible` item | text, action row, file, media gallery, section, separator |
-
-The helpers, validators, return values, and direct validation errors are identical through `@arcscord/components` and `arcscord`. Arcscord only adapts a validation error when it enters the framework execution pipeline or when `normalizeArcscordError` is called explicitly.
+| `buildModal` | one to five labels and text displays |
+| `modalLabel` | one text input, select menu, file upload, radio group, checkbox group, checkbox, or color picker |

@@ -1,0 +1,25 @@
+{
+  "name": "@arcscord/components-standalone-consumer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone packed @arcscord/components consumer without Discord.js installed",
+  "scripts": {
+    "check:no-discordjs": "node assert-no-discordjs.mjs",
+    "smoke:esm": "node smoke.mjs",
+    "smoke:cjs": "node smoke.cjs",
+    "smoke": "pnpm check:no-discordjs && pnpm smoke:esm && pnpm smoke:cjs",
+    "typecheck": "node node_modules/typescript/bin/tsc && node node_modules/typescript-minimum/bin/tsc"
+  },
+  "dependencies": {
+    "@arcscord/components": "file:vendor/components.tgz"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "typescript-minimum": "npm:typescript@5.4.2"
+  },
+  "engines": {
+    "node": ">=24.11.0"
+  },
+  "packageManager": "pnpm@11.8.0"
+}

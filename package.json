@@ -25,6 +25,7 @@
     "test:bun": "pnpm pack:local && cd test/compat/bun-consumer && bun install --no-save && bun run typecheck && bun run smoke && bun test",
     "test:typescript-compat": "pnpm pack:local && cd test/compat/typescript-consumer && pnpm install --no-lockfile && pnpm typecheck",
     "test:node-compat": "pnpm pack:local && cd test/compat/node-consumer && pnpm install --no-lockfile && pnpm smoke:esm && pnpm smoke:cjs",
+    "test:components-compat": "pnpm pack:local && cd test/compat/components-consumer && pnpm install --no-lockfile && pnpm typecheck && pnpm check:no-discordjs && pnpm smoke:esm && pnpm smoke:cjs",
     "docs:api": "node scripts/docs/generate-api.mts --channel dev",
     "docs:api:release": "node scripts/docs/generate-api.mts --channel release",
     "docs:check-release": "node scripts/release/check-api-snapshots.mts",
