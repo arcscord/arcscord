@@ -1,10 +1,6 @@
-import type {
-  MessageV2EditReplyOptions,
-  MessageV2MigrationReplyOptions,
-  MessageV2ReplyOptions,
-} from "@arcscord/components";
+import type { MessageV2Payload } from "@arcscord/components";
 import type { APIContainerComponent } from "discord-api-types/v10";
-import type { InteractionReplyOptions } from "discord.js";
+import type { InteractionReplyOptions, MessageEditOptions } from "discord.js";
 import { Buffer } from "node:buffer";
 import { fileURLToPath } from "node:url";
 import {
@@ -43,7 +39,7 @@ function testButton(label: string, customId: string, style: ButtonStyle): Button
   return new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(style);
 }
 
-export function layoutScenario(): MessageV2EditReplyOptions {
+export function layoutScenario(): MessageV2Payload {
   return v2Message(
     container(
       { accentColor: 0x5865F2 },
@@ -64,7 +60,7 @@ export function layoutScenario(): MessageV2EditReplyOptions {
   );
 }
 
-export function mediaScenario(): MessageV2ReplyOptions {
+export function mediaScenario(): InteractionReplyOptions {
   const image = new AttachmentBuilder(logoPath, {
     name: "icon.png",
     description: "Arcscord logo used by the Components V2 media test",
@@ -102,7 +98,7 @@ export function mediaScenario(): MessageV2ReplyOptions {
   );
 }
 
-export function interactionsScenario(): MessageV2EditReplyOptions {
+export function interactionsScenario(): MessageV2Payload {
   return v2Message(
     container(
       { accentColor: 0xFEE75C },
@@ -135,7 +131,7 @@ export function interactionsScenario(): MessageV2EditReplyOptions {
   );
 }
 
-export function menusScenario(): MessageV2EditReplyOptions {
+export function menusScenario(): MessageV2Payload {
   return v2Message(
     "# Overflow menus, collapsibles, and thumbnail sizes",
     actionRow(
@@ -171,7 +167,7 @@ export function menusScenario(): MessageV2EditReplyOptions {
   );
 }
 
-export function inputsScenario(): MessageV2EditReplyOptions {
+export function inputsScenario(): MessageV2Payload {
   const rawContainer: APIContainerComponent = {
     type: ComponentType.Container,
     accent_color: 0xEB459E,
@@ -203,7 +199,7 @@ export function inputsScenario(): MessageV2EditReplyOptions {
   );
 }
 
-export function validationScenario(): MessageV2EditReplyOptions {
+export function validationScenario(): MessageV2Payload {
   return v2Message(
     container(
       { accentColor: 0x57F287 },
@@ -212,7 +208,7 @@ export function validationScenario(): MessageV2EditReplyOptions {
   );
 }
 
-export function migratedScenario(): MessageV2MigrationReplyOptions {
+export function migratedScenario(): MessageEditOptions {
   return v2Message(
     { content: null },
     container(

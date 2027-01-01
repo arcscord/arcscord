@@ -1,9 +1,12 @@
-import type { APIThumbnailComponent, ThumbnailSize } from "discord-api-types/v10";
-import type { ThumbnailComponentData } from "discord.js";
-import type { CanonicalComponentData, ComponentBuilderLike } from "./component";
+import type {
+  APIThumbnailComponent,
+  ThumbnailSize,
+} from "discord-api-types/v10";
+import type { ComponentBuilderLike } from "../shared/component";
+import type { ThumbnailComponentData } from "../shared/component-data";
 import { ComponentType } from "discord-api-types/v10";
-import { rootContext } from "./validation/context";
-import { decodeThumbnail } from "./validation/display";
+import { rootContext } from "../validation/context";
+import { decodeThumbnail } from "../validation/display";
 
 /** Human-readable aliases for Discord's thumbnail size enum. */
 export type StringThumbnailSize = "largeResponsive" | "large" | "mediumResponsive" | "medium" | "small";
@@ -28,6 +31,6 @@ export type ThumbnailOptions = Omit<ThumbnailComponentData, "type" | "size"> & {
  * thumbnail({ media: { url: "https://example.com/icon.png" }, description: "Status icon" })
  * ```
  */
-export function thumbnail(options: ThumbnailOptions): CanonicalComponentData<ThumbnailComponentData, ComponentType.Thumbnail> {
+export function thumbnail(options: ThumbnailOptions): APIThumbnailComponent {
   return decodeThumbnail({ ...options, type: ComponentType.Thumbnail }, rootContext("thumbnail"));
 }

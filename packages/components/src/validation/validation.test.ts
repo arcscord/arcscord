@@ -9,8 +9,6 @@ import {
 } from "discord-api-types/v10";
 import { ButtonBuilder, TextDisplayBuilder, ThumbnailBuilder } from "discord.js";
 import { describe, expect, it, vi } from "vitest";
-import { actionRow } from "./action-row";
-import { text } from "./text";
 import {
   validateActionRow,
   validateButton,
@@ -25,7 +23,9 @@ import {
   validateTextDisplay,
   validateThumbnail,
   validateV2Message,
-} from "./validation";
+} from ".";
+import { text } from "../display/text";
+import { actionRow } from "../interactive/action-row";
 import { isMessageComponentValidationError } from "./validation-error";
 
 function validationError(run: () => unknown): MessageComponentValidationError {
@@ -98,8 +98,8 @@ describe("message component validators", () => {
 
     expect(validateActionRow(row as never)).toMatchObject({
       components: [
-        { customId: "once" },
-        { customId: "once" },
+        { custom_id: "once" },
+        { custom_id: "once" },
       ],
     });
     expect(button.toJSON).toHaveBeenCalledTimes(1);
@@ -115,7 +115,7 @@ describe("message component validators", () => {
       customId: "same",
       custom_id: "same",
       label: "Same",
-    } as never)).toMatchObject({ customId: "same" });
+    } as never)).toMatchObject({ custom_id: "same" });
 
     const conflict = validationError(() => validateButton({
       type: ComponentType.Button,
@@ -346,7 +346,7 @@ describe("message component validators", () => {
     expect(validateMessageComponent(button)).toEqual({
       type: ComponentType.Button,
       style: ButtonStyle.Primary,
-      customId: "open",
+      custom_id: "open",
       label: "Open",
     });
     expect(validationError(() => validateV2Message({

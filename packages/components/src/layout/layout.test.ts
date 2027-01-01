@@ -10,13 +10,13 @@ import {
   ThumbnailBuilder,
 } from "discord.js";
 import { describe, expect, it } from "vitest";
-import { actionRow } from "./action-row";
+import { separator } from "../display/separator";
+import { text } from "../display/text";
+import { thumbnail } from "../display/thumbnail";
+import { actionRow } from "../interactive/action-row";
+import { validateContainer, validateThumbnail } from "../validation";
 import { container } from "./container";
 import { accessory, section } from "./section";
-import { separator } from "./separator";
-import { text } from "./text";
-import { thumbnail } from "./thumbnail";
-import { validateContainer, validateThumbnail } from "./validation";
 
 describe("layout components", () => {
   it("creates text, thumbnail, and separator data", () => {

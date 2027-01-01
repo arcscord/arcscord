@@ -2,32 +2,23 @@ import type {
   APIActionRowComponent,
   APIButtonComponent,
   APIComponentInMessageActionRow,
+  APIOverflowMenuComponent,
   APISelectMenuComponent,
   ButtonStyle,
-  ComponentType,
 } from "discord-api-types/v10";
-import type {
-  ActionRowData,
-  ButtonComponentData,
-  ChannelSelectMenuComponentData,
-  MentionableSelectMenuComponentData,
-  MessageActionRowComponentData,
-  RoleSelectMenuComponentData,
-  StringSelectMenuComponentData,
-  UserSelectMenuComponentData,
-} from "discord.js";
-import type { ComponentBuilderLike } from "./component";
-import type { CanonicalOverflowMenuComponentData, OverflowMenuInput } from "./overflow-menu";
-import { ComponentType as DiscordComponentType } from "discord-api-types/v10";
-import { rootContext } from "./validation/context";
-import { decodeActionRow } from "./validation/interactive";
+import type { ComponentBuilderLike } from "../shared/component";
+import type { ActionRowData, ButtonComponentData, ChannelSelectMenuComponentData, MentionableSelectMenuComponentData, MessageActionRowComponentData, RoleSelectMenuComponentData, StringSelectMenuComponentData, UserSelectMenuComponentData } from "../shared/component-data";
+import type { OverflowMenuInput } from "./overflow-menu";
+import { ComponentType } from "discord-api-types/v10";
+import { rootContext } from "../validation/context";
+import { decodeActionRow } from "../validation/interactive";
 
 /** String button styles and Arcscord's historical color aliases. */
 export type StringButtonStyle = "primary" | "secondary" | "success" | "danger" | "link" | "premium" | "blurple" | "grey" | "green" | "red";
 
 /**
  * Compatibility button data supporting Arcscord's historical string styles.
- * Standalone consumers should prefer Discord.js `ButtonComponentData` or `ButtonBuilder`.
+ * Standalone consumers should prefer `ButtonComponentData`, raw API data, or a builder.
  */
 export type FlexibleButtonData = {
   readonly type?: ComponentType.Button;
@@ -48,29 +39,13 @@ export type DisplayButton
     | ComponentBuilderLike<APIButtonComponent>
     | FlexibleButtonData;
 
-/** Canonical premium button data missing from Discord.js' public component-data union. */
-export type PremiumButtonComponentData = {
-  readonly type: ComponentType.Button;
-  readonly style: ButtonStyle.Premium;
-  readonly skuId: string;
-  readonly id?: number;
-  readonly disabled?: boolean;
-};
-
-/** Canonical button data, including premium buttons missing from Discord.js' union. */
-export type CanonicalButtonComponentData = ButtonComponentData | PremiumButtonComponentData;
-
-/** Resolved Discord.js data for every select menu allowed in a message action row. */
-export type SelectMenuComponentData
+/** Data, builder, or raw API data for one message select menu. */
+export type SelectMenuInput
   = | StringSelectMenuComponentData
     | UserSelectMenuComponentData
     | RoleSelectMenuComponentData
     | MentionableSelectMenuComponentData
-    | ChannelSelectMenuComponentData;
-
-/** Discord.js data/builder or raw API data for one message select menu. */
-export type SelectMenuInput
-  = | SelectMenuComponentData
+    | ChannelSelectMenuComponentData
     | APISelectMenuComponent
     | ComponentBuilderLike<APISelectMenuComponent>;
 
@@ -104,25 +79,13 @@ export type ButtonOrOverflowMenuList
 export type ActionRowItems = ButtonList | ButtonOrOverflowMenuList | [SelectMenuInput];
 
 /** A resolved action row containing buttons. */
-export type ButtonActionRow = {
-  readonly type: ComponentType.ActionRow;
-  readonly id?: number;
-  readonly components: readonly CanonicalButtonComponentData[];
-};
+export type ButtonActionRow = APIActionRowComponent<APIButtonComponent>;
 
 /** A resolved action row containing exactly one select menu. */
-export type SelectMenuActionRow = {
-  readonly type: ComponentType.ActionRow;
-  readonly id?: number;
-  readonly components: readonly [SelectMenuComponentData];
-};
+export type SelectMenuActionRow = APIActionRowComponent<APISelectMenuComponent>;
 
 /** A resolved action row that may combine buttons and overflow menus. */
-export type OverflowMenuActionRow = {
-  readonly type: ComponentType.ActionRow;
-  readonly id?: number;
-  readonly components: readonly (CanonicalButtonComponentData | CanonicalOverflowMenuComponentData)[];
-};
+export type OverflowMenuActionRow = APIActionRowComponent<APIButtonComponent | APIOverflowMenuComponent>;
 
 /** A resolved message action row containing buttons, overflow menus, or one select menu. */
 export type MessageActionRow = ButtonActionRow | OverflowMenuActionRow | SelectMenuActionRow;
@@ -172,7 +135,7 @@ export function actionRow(selectMenu: SelectMenuInput): SelectMenuActionRow;
 export function actionRow(...components: ButtonOrOverflowMenuList): OverflowMenuActionRow;
 export function actionRow(...components: ActionRowItems): MessageActionRow {
   return decodeActionRow({
-    type: DiscordComponentType.ActionRow,
+    type: ComponentType.ActionRow,
     components,
   }, rootContext("actionRow"));
 }

@@ -1,5 +1,5 @@
-import type { StringMenuActionItemStyle } from "../overflow-menu";
-import type { StringThumbnailSize } from "../thumbnail";
+import type { StringThumbnailSize } from "../display/thumbnail";
+import type { StringMenuActionItemStyle } from "../interactive/overflow-menu";
 import type { UnknownRecord, ValidationContext } from "./context";
 import { ButtonStyle, ComponentType, MenuActionItemStyle, ThumbnailSize } from "discord-api-types/v10";
 import { childContext, componentTypeOf, validationFailure } from "./context";

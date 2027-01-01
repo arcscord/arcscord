@@ -1,4 +1,4 @@
-import { MessageComponentValidationError } from "../validation-error";
+import { MessageComponentValidationError } from "./validation-error";
 
 export type UnknownRecord = Record<string, unknown>;
 

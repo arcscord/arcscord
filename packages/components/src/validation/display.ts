@@ -1,19 +1,18 @@
-import type { ThumbnailSize } from "discord-api-types/v10";
 import type {
-  FileComponentData,
-  MediaGalleryComponentData,
-  MediaGalleryItemData,
-  SeparatorComponentData,
-  TextDisplayComponentData,
-  ThumbnailComponentData,
-  UnfurledMediaItemData,
-} from "discord.js";
-import type { CanonicalComponentData } from "../component";
-import type { FileComponentInput } from "../file";
-import type { MediaGalleryComponentInput, MediaGalleryItemInput } from "../media-gallery";
-import type { SeparatorComponentInput } from "../separator";
-import type { TextDisplayInput } from "../text";
-import type { ThumbnailInput } from "../thumbnail";
+  APIFileComponent,
+  APIMediaGalleryComponent,
+  APIMediaGalleryItem,
+  APISeparatorComponent,
+  APITextDisplayComponent,
+  APIThumbnailComponent,
+  APIUnfurledMediaItem,
+  ThumbnailSize,
+} from "discord-api-types/v10";
+import type { FileComponentInput } from "../display/file";
+import type { MediaGalleryComponentInput, MediaGalleryItemInput } from "../display/media-gallery";
+import type { SeparatorComponentInput } from "../display/separator";
+import type { TextDisplayInput } from "../display/text";
+import type { ThumbnailInput } from "../display/thumbnail";
 import type { ValidationContext } from "./context";
 import { ComponentType, SeparatorSpacingSize } from "discord-api-types/v10";
 import { thumbnailSizeAliases } from "./component-kinds";
@@ -36,24 +35,18 @@ import {
   requiredField,
 } from "./decoders";
 
-type CanonicalFile = CanonicalComponentData<FileComponentData, ComponentType.File>;
-type CanonicalMediaGallery = CanonicalComponentData<MediaGalleryComponentData, ComponentType.MediaGallery>;
-type CanonicalSeparator = CanonicalComponentData<SeparatorComponentData, ComponentType.Separator>;
-type CanonicalTextDisplay = CanonicalComponentData<TextDisplayComponentData, ComponentType.TextDisplay>;
-type CanonicalThumbnail = CanonicalComponentData<ThumbnailComponentData, ComponentType.Thumbnail>;
-
-function decodeMedia(value: unknown, context: ValidationContext, protocols: readonly string[], componentType: number): UnfurledMediaItemData {
+function decodeMedia(value: unknown, context: ValidationContext, protocols: readonly string[], componentType: number): APIUnfurledMediaItem {
   const record = decodeRecord(value, context, componentType);
   const url = requiredField(record, "url", context, (field, fieldContext) => decodeUrl(field, fieldContext, protocols, componentType));
-  return { url } satisfies UnfurledMediaItemData;
+  return { url } satisfies APIUnfurledMediaItem;
 }
 
-export function decodeTextDisplay(input: unknown, context: ValidationContext): CanonicalTextDisplay {
+export function decodeTextDisplay(input: unknown, context: ValidationContext): APITextDisplayComponent {
   if (typeof input === "string") {
     return {
       type: ComponentType.TextDisplay,
       content: decodeString(input, context, 1, 4000, ComponentType.TextDisplay),
-    } satisfies CanonicalTextDisplay;
+    } satisfies APITextDisplayComponent;
   }
   const record = serializeInput(input, context);
   assertComponentType(record, ComponentType.TextDisplay, context);
@@ -63,7 +56,7 @@ export function decodeTextDisplay(input: unknown, context: ValidationContext): C
     type: ComponentType.TextDisplay,
     content,
     ...(id === undefined ? {} : { id }),
-  } satisfies CanonicalTextDisplay;
+  } satisfies APITextDisplayComponent;
 }
 
 function decodeThumbnailSize(value: unknown, context: ValidationContext): ThumbnailSize {
@@ -75,7 +68,7 @@ function decodeThumbnailSize(value: unknown, context: ValidationContext): Thumbn
   validationFailure(context, "thumbnail-size", `${context.path} must be a supported Discord thumbnail size`, ComponentType.Thumbnail, { actual: value });
 }
 
-export function decodeThumbnail(input: unknown, context: ValidationContext): CanonicalThumbnail {
+export function decodeThumbnail(input: unknown, context: ValidationContext): APIThumbnailComponent {
   const record = serializeInput(input, context);
   assertComponentType(record, ComponentType.Thumbnail, context);
   const id = decodeComponentId(record, context);
@@ -90,10 +83,10 @@ export function decodeThumbnail(input: unknown, context: ValidationContext): Can
     ...(description === undefined || description === null ? {} : { description }),
     ...(spoiler === undefined ? {} : { spoiler }),
     ...(size === undefined ? {} : { size }),
-  } satisfies CanonicalThumbnail;
+  } satisfies APIThumbnailComponent;
 }
 
-function decodeMediaGalleryItem(input: unknown, context: ValidationContext): MediaGalleryItemData {
+function decodeMediaGalleryItem(input: unknown, context: ValidationContext): APIMediaGalleryItem {
   const record = serializeInput(input, context);
   const media = requiredField(record, "media", context, (value, fieldContext) => decodeMedia(value, fieldContext, [], ComponentType.MediaGallery));
   const description = optionalField(record, "description", context, (value, fieldContext) => decodeNullableString(value, fieldContext, 1, 1024, ComponentType.MediaGallery));
@@ -102,10 +95,10 @@ function decodeMediaGalleryItem(input: unknown, context: ValidationContext): Med
     media,
     ...(description === undefined || description === null ? {} : { description }),
     ...(spoiler === undefined ? {} : { spoiler }),
-  } satisfies MediaGalleryItemData;
+  } satisfies APIMediaGalleryItem;
 }
 
-export function decodeMediaGallery(input: unknown, context: ValidationContext): CanonicalMediaGallery {
+export function decodeMediaGallery(input: unknown, context: ValidationContext): APIMediaGalleryComponent {
   const record = serializeInput(input, context);
   assertComponentType(record, ComponentType.MediaGallery, context);
   const id = decodeComponentId(record, context);
@@ -114,10 +107,10 @@ export function decodeMediaGallery(input: unknown, context: ValidationContext): 
     type: ComponentType.MediaGallery,
     items,
     ...(id === undefined ? {} : { id }),
-  } satisfies CanonicalMediaGallery;
+  } satisfies APIMediaGalleryComponent;
 }
 
-export function decodeFile(input: unknown, context: ValidationContext): CanonicalFile {
+export function decodeFile(input: unknown, context: ValidationContext): APIFileComponent {
   const record = serializeInput(input, context);
   assertComponentType(record, ComponentType.File, context);
   const id = decodeComponentId(record, context);
@@ -128,7 +121,7 @@ export function decodeFile(input: unknown, context: ValidationContext): Canonica
     file,
     ...(id === undefined ? {} : { id }),
     ...(spoiler === undefined ? {} : { spoiler }),
-  } satisfies CanonicalFile;
+  } satisfies APIFileComponent;
 }
 
 function decodeSpacing(value: unknown, context: ValidationContext): SeparatorSpacingSize {
@@ -141,7 +134,7 @@ function decodeSpacing(value: unknown, context: ValidationContext): SeparatorSpa
   validationFailure(context, "separator-spacing", `${context.path} must be small or large`, ComponentType.Separator, { actual: value });
 }
 
-export function decodeSeparator(input: unknown, context: ValidationContext): CanonicalSeparator {
+export function decodeSeparator(input: unknown, context: ValidationContext): APISeparatorComponent {
   const record = serializeInput(input, context);
   assertComponentType(record, ComponentType.Separator, context);
   const id = decodeComponentId(record, context);
@@ -152,35 +145,35 @@ export function decodeSeparator(input: unknown, context: ValidationContext): Can
     ...(id === undefined ? {} : { id }),
     ...(divider === undefined ? {} : { divider }),
     ...(spacing === undefined ? {} : { spacing }),
-  } satisfies CanonicalSeparator;
+  } satisfies APISeparatorComponent;
 }
 
 /** Validates and normalizes a text display or string shorthand. */
-export function validateTextDisplay(input: TextDisplayInput): CanonicalComponentData<TextDisplayComponentData, ComponentType.TextDisplay> {
+export function validateTextDisplay(input: TextDisplayInput): APITextDisplayComponent {
   return decodeTextDisplay(input, rootContext("textDisplay"));
 }
 
 /** Validates and normalizes a thumbnail. */
-export function validateThumbnail(input: ThumbnailInput): CanonicalComponentData<ThumbnailComponentData, ComponentType.Thumbnail> {
+export function validateThumbnail(input: ThumbnailInput): APIThumbnailComponent {
   return decodeThumbnail(input, rootContext("thumbnail"));
 }
 
 /** Validates and normalizes one media-gallery item. */
-export function validateMediaGalleryItem(input: MediaGalleryItemInput): MediaGalleryItemData {
+export function validateMediaGalleryItem(input: MediaGalleryItemInput): APIMediaGalleryItem {
   return decodeMediaGalleryItem(input, rootContext("mediaGalleryItem"));
 }
 
 /** Validates and normalizes a media gallery recursively. */
-export function validateMediaGallery(input: MediaGalleryComponentInput): CanonicalComponentData<MediaGalleryComponentData, ComponentType.MediaGallery> {
+export function validateMediaGallery(input: MediaGalleryComponentInput): APIMediaGalleryComponent {
   return decodeMediaGallery(input, rootContext("mediaGallery"));
 }
 
 /** Validates and normalizes a file component. */
-export function validateFile(input: FileComponentInput): CanonicalComponentData<FileComponentData, ComponentType.File> {
+export function validateFile(input: FileComponentInput): APIFileComponent {
   return decodeFile(input, rootContext("file"));
 }
 
 /** Validates and normalizes a separator. */
-export function validateSeparator(input: SeparatorComponentInput): CanonicalComponentData<SeparatorComponentData, ComponentType.Separator> {
+export function validateSeparator(input: SeparatorComponentInput): APISeparatorComponent {
   return decodeSeparator(input, rootContext("separator"));
 }

@@ -1,10 +1,10 @@
 import { ComponentType } from "discord-api-types/v10";
 import { FileBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder } from "discord.js";
 import { describe, expect, it } from "vitest";
+import { v2Message } from "../message/message";
+import { validateFile } from "../validation";
 import { file } from "./file";
 import { mediaGallery } from "./media-gallery";
-import { v2Message } from "./message";
-import { validateFile } from "./validation";
 
 describe("media components", () => {
   it("creates file data and normalizes FileBuilder", () => {

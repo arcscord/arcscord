@@ -1,9 +1,12 @@
-import type { APIMediaGalleryComponent, APIMediaGalleryItem } from "discord-api-types/v10";
-import type { MediaGalleryComponentData, MediaGalleryItemData } from "discord.js";
-import type { CanonicalComponentData, ComponentBuilderLike } from "./component";
+import type {
+  APIMediaGalleryComponent,
+  APIMediaGalleryItem,
+} from "discord-api-types/v10";
+import type { ComponentBuilderLike } from "../shared/component";
+import type { MediaGalleryComponentData, MediaGalleryItemData } from "../shared/component-data";
 import { ComponentType } from "discord-api-types/v10";
-import { rootContext } from "./validation/context";
-import { decodeMediaGallery } from "./validation/display";
+import { rootContext } from "../validation/context";
+import { decodeMediaGallery } from "../validation/display";
 
 /** Discord.js data, a `MediaGalleryItemBuilder`, or raw API gallery item. */
 export type MediaGalleryItemInput
@@ -33,7 +36,7 @@ export type MediaGalleryOptions = Omit<MediaGalleryComponentData, "type" | "item
  * mediaGallery({ items: [{ media: { url: "https://example.com/image.png" } }] })
  * ```
  */
-export function mediaGallery(options: MediaGalleryOptions): CanonicalComponentData<MediaGalleryComponentData, ComponentType.MediaGallery> {
+export function mediaGallery(options: MediaGalleryOptions): APIMediaGalleryComponent {
   return decodeMediaGallery({
     ...options,
     type: ComponentType.MediaGallery,

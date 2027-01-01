@@ -1,19 +1,15 @@
 import type {
-  CanonicalCollapsibleChild,
-  CanonicalCollapsibleComponentData,
-  CanonicalCollapsibleItemData,
-  CollapsibleComponentInput,
-} from "../collapsible";
-import type {
-  CanonicalContainerChild,
-  CanonicalContainerComponentData,
-  ContainerComponentInput,
-} from "../container";
-import type {
-  CanonicalSectionAccessory,
-  CanonicalSectionComponentData,
-  SectionComponentInput,
-} from "../section";
+  APICollapsibleComponent,
+  APICollapsibleItem,
+  APIComponentInCollapsibleItem,
+  APIComponentInContainer,
+  APIContainerComponent,
+  APISectionAccessoryComponent,
+  APISectionComponent,
+} from "discord-api-types/v10";
+import type { CollapsibleComponentInput } from "../layout/collapsible";
+import type { ContainerComponentInput } from "../layout/container";
+import type { SectionComponentInput } from "../layout/section";
 import type { ValidationContext } from "./context";
 import { ComponentType } from "discord-api-types/v10";
 import {
@@ -55,7 +51,7 @@ function assertNever(value: never): never {
 export function decodeSectionAccessory(
   input: unknown,
   context: ValidationContext,
-): CanonicalSectionAccessory {
+): APISectionAccessoryComponent {
   const record = serializeInput(input, context);
   if (record.type === ComponentType.Button || (record.type === undefined && record.style !== undefined)) {
     return decodeButton(record, context);
@@ -69,7 +65,7 @@ export function decodeSectionAccessory(
   rejectComponentPlacement(record, context, sectionAccessoryComponentTypes);
 }
 
-export function decodeSection(input: unknown, context: ValidationContext): CanonicalSectionComponentData {
+export function decodeSection(input: unknown, context: ValidationContext): APISectionComponent {
   const record = serializeInput(input, context);
   assertComponentType(record, ComponentType.Section, context);
   const id = decodeComponentId(record, context);
@@ -80,14 +76,14 @@ export function decodeSection(input: unknown, context: ValidationContext): Canon
     components,
     accessory,
     ...(id === undefined ? {} : { id }),
-  } satisfies CanonicalSectionComponentData;
+  } satisfies APISectionComponent;
 }
 
 function decodeCollapsibleChild(
   input: unknown,
   context: ValidationContext,
   allowedTypes: readonly number[] = collapsibleChildComponentTypes,
-): CanonicalCollapsibleChild {
+): APIComponentInCollapsibleItem {
   if (typeof input === "string") {
     return decodeTextDisplay(input, context);
   }
@@ -114,7 +110,7 @@ function decodeCollapsibleChild(
   }
 }
 
-function decodeCollapsibleItem(input: unknown, context: ValidationContext): CanonicalCollapsibleItemData {
+function decodeCollapsibleItem(input: unknown, context: ValidationContext): APICollapsibleItem {
   const record = serializeInput(input, context);
   const label = requiredField(record, "label", context, (value, fieldContext) => decodeString(value, fieldContext, 1, 100, ComponentType.Collapsible));
   const description = optionalField(record, "description", context, (value, fieldContext) => decodeString(value, fieldContext, 1, 100, ComponentType.Collapsible));
@@ -125,10 +121,10 @@ function decodeCollapsibleItem(input: unknown, context: ValidationContext): Cano
     components,
     ...(description === undefined ? {} : { description }),
     ...(expanded === undefined ? {} : { expanded }),
-  } satisfies CanonicalCollapsibleItemData;
+  } satisfies APICollapsibleItem;
 }
 
-export function decodeCollapsible(input: unknown, context: ValidationContext): CanonicalCollapsibleComponentData {
+export function decodeCollapsible(input: unknown, context: ValidationContext): APICollapsibleComponent {
   const record = serializeInput(input, context);
   assertComponentType(record, ComponentType.Collapsible, context);
   const id = decodeComponentId(record, context);
@@ -137,10 +133,10 @@ export function decodeCollapsible(input: unknown, context: ValidationContext): C
     type: ComponentType.Collapsible,
     items,
     ...(id === undefined ? {} : { id }),
-  } satisfies CanonicalCollapsibleComponentData;
+  } satisfies APICollapsibleComponent;
 }
 
-export function decodeContainerChild(input: unknown, context: ValidationContext): CanonicalContainerChild {
+export function decodeContainerChild(input: unknown, context: ValidationContext): APIComponentInContainer {
   if (typeof input !== "string") {
     const record = serializeInput(input, context);
     if (record.type === ComponentType.Collapsible) {
@@ -150,7 +146,7 @@ export function decodeContainerChild(input: unknown, context: ValidationContext)
   return decodeCollapsibleChild(input, context, containerChildComponentTypes);
 }
 
-export function decodeContainer(input: unknown, context: ValidationContext): CanonicalContainerComponentData {
+export function decodeContainer(input: unknown, context: ValidationContext): APIContainerComponent {
   const record = serializeInput(input, context);
   assertComponentType(record, ComponentType.Container, context);
   const id = decodeComponentId(record, context);
@@ -166,22 +162,22 @@ export function decodeContainer(input: unknown, context: ValidationContext): Can
     type: ComponentType.Container,
     components,
     ...(id === undefined ? {} : { id }),
-    ...(accentColor === undefined || accentColor === null ? {} : { accentColor }),
+    ...(accentColor === undefined || accentColor === null ? {} : { accent_color: accentColor }),
     ...(spoiler === undefined ? {} : { spoiler }),
-  } satisfies CanonicalContainerComponentData;
+  } satisfies APIContainerComponent;
 }
 
 /** Validates and normalizes a section recursively. */
-export function validateSection(input: SectionComponentInput): CanonicalSectionComponentData {
+export function validateSection(input: SectionComponentInput): APISectionComponent {
   return decodeSection(input, rootContext("section"));
 }
 
 /** Validates and normalizes a collapsible recursively. */
-export function validateCollapsible(input: CollapsibleComponentInput): CanonicalCollapsibleComponentData {
+export function validateCollapsible(input: CollapsibleComponentInput): APICollapsibleComponent {
   return decodeCollapsible(input, rootContext("collapsible"));
 }
 
 /** Validates and normalizes a container recursively. */
-export function validateContainer(input: ContainerComponentInput): CanonicalContainerComponentData {
+export function validateContainer(input: ContainerComponentInput): APIContainerComponent {
   return decodeContainer(input, rootContext("container"));
 }

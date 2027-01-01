@@ -8,10 +8,8 @@ import {
   StringSelectMenuBuilder,
 } from "discord.js";
 import { describe, expect, it } from "vitest";
-import { actionRow } from "./action-row";
-import { v2Message } from "./message";
-import { menuActionItem, overflowMenu } from "./overflow-menu";
-import { accessory, section } from "./section";
+import { accessory, section } from "../layout/section";
+import { v2Message } from "../message/message";
 import {
   validateActionRow,
   validateMenuActionItem,
@@ -19,7 +17,9 @@ import {
   validateOverflowMenu,
   validateSection,
   validateV2Message,
-} from "./validation";
+} from "../validation";
+import { actionRow } from "./action-row";
+import { menuActionItem, overflowMenu } from "./overflow-menu";
 
 function items(count: number, prefix = "item") {
   return Array.from({ length: count }, (_, index) => ({ customId: `${prefix}-${index}`, label: `Item ${index}` }));
@@ -42,7 +42,7 @@ describe("menuActionItem", () => {
     })).toEqual({
       type: ComponentType.MenuActionItem,
       id: 3,
-      customId: "ban",
+      custom_id: "ban",
       label: "Ban",
       style: MenuActionItemStyle.Danger,
       description: "Remove the member",
@@ -61,7 +61,7 @@ describe("menuActionItem", () => {
   it("leaves the style to Discord's default when omitted", () => {
     expect(menuActionItem({ customId: "item", label: "Item" })).toEqual({
       type: ComponentType.MenuActionItem,
-      customId: "item",
+      custom_id: "item",
       label: "Item",
     });
   });
@@ -129,12 +129,12 @@ describe("overflowMenu", () => {
         {
           label: "Moderation",
           components: [
-            { type: ComponentType.MenuActionItem, customId: "flexible", label: "Flexible" },
-            { type: ComponentType.MenuActionItem, customId: "raw", label: "Raw" },
-            { type: ComponentType.MenuActionItem, customId: "builder", label: "Builder" },
+            { type: ComponentType.MenuActionItem, custom_id: "flexible", label: "Flexible" },
+            { type: ComponentType.MenuActionItem, custom_id: "raw", label: "Raw" },
+            { type: ComponentType.MenuActionItem, custom_id: "builder", label: "Builder" },
           ],
         },
-        { components: [{ type: ComponentType.MenuActionItem, customId: "group", label: "Group" }] },
+        { components: [{ type: ComponentType.MenuActionItem, custom_id: "group", label: "Group" }] },
       ],
     });
   });
@@ -187,8 +187,8 @@ describe("overflow menu placement", () => {
 
   it("combines with buttons in an action row, up to five components", () => {
     expect(actionRow(button, menu()).components).toMatchObject([
-      { type: ComponentType.Button, customId: "warn" },
-      { type: ComponentType.OverflowMenu, groups: [{ components: [{ customId: "item-0" }] }] },
+      { type: ComponentType.Button, custom_id: "warn" },
+      { type: ComponentType.OverflowMenu, groups: [{ components: [{ custom_id: "item-0" }] }] },
     ]);
     expect(actionRow(menu(), menu(), menu(), menu(), menu()).components).toHaveLength(5);
     expect(() => (actionRow as (...args: unknown[]) => unknown)(button, button, button, button, button, menu())).toThrow("between 1 and 5");

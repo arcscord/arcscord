@@ -2,20 +2,15 @@ import type {
   APIMenuActionItemComponent,
   APIOverflowMenuComponent,
   APIOverflowMenuGroup,
-  ComponentType,
   MenuActionItemStyle,
 } from "discord-api-types/v10";
-import type {
-  MenuActionItemComponentData,
-  OverflowMenuComponentData,
-  OverflowMenuGroupData,
-} from "discord.js";
-import type { CanonicalComponentData, ComponentBuilderLike } from "./component";
-import type { UpTo } from "./list-arguments";
-import { ComponentType as DiscordComponentType } from "discord-api-types/v10";
-import { resolveListArguments } from "./list-arguments";
-import { rootContext } from "./validation/context";
-import { decodeMenuActionItem, decodeOverflowMenu } from "./validation/interactive";
+import type { ComponentBuilderLike } from "../shared/component";
+import type { MenuActionItemComponentData, OverflowMenuComponentData, OverflowMenuGroupData } from "../shared/component-data";
+import type { UpTo } from "../shared/list-arguments";
+import { ComponentType } from "discord-api-types/v10";
+import { resolveListArguments } from "../shared/list-arguments";
+import { rootContext } from "../validation/context";
+import { decodeMenuActionItem, decodeOverflowMenu } from "../validation/interactive";
 
 /** String aliases for Discord's menu action item styles. */
 export type StringMenuActionItemStyle = "default" | "danger" | "link";
@@ -67,9 +62,6 @@ export type OverflowMenuOptions = Omit<OverflowMenuComponentData, "type" | "grou
 /** Tuple enforcing Discord's limit of one to eight groups per overflow menu. */
 export type OverflowMenuGroupList = UpTo<OverflowMenuGroupInput, 8>;
 
-/** Canonical overflow menu data returned by validation. */
-export type CanonicalOverflowMenuComponentData = CanonicalComponentData<OverflowMenuComponentData, ComponentType.OverflowMenu>;
-
 /**
  * Creates an action for an overflow menu group.
  *
@@ -82,8 +74,8 @@ export type CanonicalOverflowMenuComponentData = CanonicalComponentData<Overflow
  * menuActionItem({ customId: "ban", label: "Ban", style: "danger" })
  * ```
  */
-export function menuActionItem(options: MenuActionItemOptions): MenuActionItemComponentData {
-  return decodeMenuActionItem({ ...options, type: DiscordComponentType.MenuActionItem }, rootContext("menuActionItem"));
+export function menuActionItem(options: MenuActionItemOptions): APIMenuActionItemComponent {
+  return decodeMenuActionItem({ ...options, type: ComponentType.MenuActionItem }, rootContext("menuActionItem"));
 }
 
 /**
@@ -100,26 +92,26 @@ export function menuActionItem(options: MenuActionItemOptions): MenuActionItemCo
  * )
  * ```
  */
-export function overflowMenu(...groups: OverflowMenuGroupList): CanonicalOverflowMenuComponentData;
+export function overflowMenu(...groups: OverflowMenuGroupList): APIOverflowMenuComponent;
 /**
  * Creates an overflow menu with explicit options.
  *
  * @param options - Overflow menu fields such as `id`.
  * @param groups - One to eight groups containing at most eight items in total.
  */
-export function overflowMenu(options: Omit<OverflowMenuOptions, "groups">, ...groups: OverflowMenuGroupList): CanonicalOverflowMenuComponentData;
+export function overflowMenu(options: Omit<OverflowMenuOptions, "groups">, ...groups: OverflowMenuGroupList): APIOverflowMenuComponent;
 /**
  * Creates an overflow menu from a single object, for example when groups are built dynamically.
  *
  * @param options - One to eight groups containing at most eight items in total, plus an optional `id`.
  */
-export function overflowMenu(options: OverflowMenuOptions): CanonicalOverflowMenuComponentData;
+export function overflowMenu(options: OverflowMenuOptions): APIOverflowMenuComponent;
 export function overflowMenu(
   first: OverflowMenuOptions | Omit<OverflowMenuOptions, "groups"> | OverflowMenuGroupInput,
   ...groups: readonly OverflowMenuGroupInput[]
-): CanonicalOverflowMenuComponentData {
+): APIOverflowMenuComponent {
   return decodeOverflowMenu({
     ...resolveListArguments("groups", first, groups),
-    type: DiscordComponentType.OverflowMenu,
+    type: ComponentType.OverflowMenu,
   }, rootContext("overflowMenu"));
 }

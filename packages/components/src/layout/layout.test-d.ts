@@ -1,9 +1,9 @@
 import { ButtonStyle, ComponentType } from "discord-api-types/v10";
 import { ButtonBuilder, ContainerBuilder } from "discord.js";
 import { describe, it } from "vitest";
+import { validateContainer } from "../validation";
 import { container } from "./container";
 import { accessory, section } from "./section";
-import { validateContainer } from "./validation";
 
 describe("layout public types", () => {
   it("rejects invalid nesting before runtime", () => {

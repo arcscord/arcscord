@@ -1,20 +1,11 @@
 import type {
-  MessageV2Component,
-  MessageV2EditReplyOptions,
-  MessageV2MigrationReplyOptions,
-  MessageV2ReplyOptions,
-} from "../message";
+  APIMessageComponent,
+  APIMessageTopLevelComponent,
+} from "discord-api-types/v10";
+import type { MessageV2Payload } from "../message/message";
 import type { ValidationContext } from "./context";
-import type {
-  CanonicalMessageComponent,
-  MessageComponentInput,
-  MessageV2EditValidationInput,
-  MessageV2MigrationValidationInput,
-  MessageV2ReplyValidationInput,
-  MessageV2ValidationInput,
-} from "./types";
+import type { MessageComponentInput, MessageV2ValidationInput } from "./types";
 import { ComponentType, MessageFlags } from "discord-api-types/v10";
-import { MessageFlagsBitField } from "discord.js";
 import {
   isSelectMenuType,
   isTopLevelComponentType,
@@ -24,6 +15,7 @@ import {
 } from "./component-kinds";
 import {
   childContext,
+  isUnknownRecord,
   rootContext,
   serializeInput,
   validationFailure,
@@ -51,36 +43,43 @@ type MessageTraversalState = {
   readonly customIds: Map<string, string>;
 };
 
-type MessageFlagResolvable = Parameters<typeof MessageFlagsBitField.resolve>[0];
-
 const allowedV2MessageFlags = MessageFlags.SuppressEmbeds
   | MessageFlags.Ephemeral
   | MessageFlags.SuppressNotifications
   | MessageFlags.IsComponentsV2;
 
-function isMessageFlagResolvable(value: unknown): value is MessageFlagResolvable {
-  if (value === undefined || typeof value === "number" || typeof value === "string") {
-    return true;
+/** Resolves numbers, flag names, arrays, and bit fields such as `MessageFlagsBitField`. */
+function resolveMessageFlags(value: unknown): number | undefined {
+  if (typeof value === "number") {
+    return Number.isInteger(value) && value >= 0 ? value : undefined;
   }
-  if (value instanceof MessageFlagsBitField) {
-    return true;
+  if (typeof value === "string") {
+    if (/^\d+$/.test(value)) {
+      return Number(value);
+    }
+    return Object.hasOwn(MessageFlags, value) ? MessageFlags[value as keyof typeof MessageFlags] : undefined;
   }
-  return Array.isArray(value) && value.every(isMessageFlagResolvable);
+  if (Array.isArray(value)) {
+    let flags = 0;
+    for (const item of value) {
+      const resolved = resolveMessageFlags(item);
+      if (resolved === undefined) {
+        return undefined;
+      }
+      flags |= resolved;
+    }
+    return flags;
+  }
+  return isUnknownRecord(value) && typeof value.bitfield === "number" ? value.bitfield : undefined;
 }
 
 export function decodeMessageFlags(value: unknown, context: ValidationContext): number {
   if (value === undefined) {
     return 0;
   }
-  if (!isMessageFlagResolvable(value)) {
+  const flags = resolveMessageFlags(value);
+  if (flags === undefined) {
     validationFailure(context, "message-flags", `${context.path} cannot be resolved`);
-  }
-  let flags: number;
-  try {
-    flags = MessageFlagsBitField.resolve(value);
-  }
-  catch (cause) {
-    validationFailure(context, "message-flags", `${context.path} cannot be resolved`, undefined, {}, cause);
   }
   const unsupported = flags & ~allowedV2MessageFlags;
   if (unsupported !== 0) {
@@ -92,7 +91,7 @@ export function decodeMessageFlags(value: unknown, context: ValidationContext): 
   return flags;
 }
 
-function decodeMessageComponent(input: unknown, context: ValidationContext): CanonicalMessageComponent {
+function decodeMessageComponent(input: unknown, context: ValidationContext): APIMessageComponent {
   if (typeof input === "string") {
     return decodeTextDisplay(input, context);
   }
@@ -132,7 +131,7 @@ function decodeMessageComponent(input: unknown, context: ValidationContext): Can
   }
 }
 
-function decodeTopLevelComponent(input: unknown, context: ValidationContext): MessageV2Component {
+function decodeTopLevelComponent(input: unknown, context: ValidationContext): APIMessageTopLevelComponent {
   if (typeof input === "string") {
     return decodeTextDisplay(input, context);
   }
@@ -145,7 +144,7 @@ function decodeTopLevelComponent(input: unknown, context: ValidationContext): Me
     : decodeContainerChild(record, context);
 }
 
-function registerUniqueIdentifiers(component: CanonicalMessageComponent, path: string, state: MessageTraversalState): void {
+function registerUniqueIdentifiers(component: APIMessageComponent, path: string, state: MessageTraversalState): void {
   state.count += 1;
   if (component.type === ComponentType.TextDisplay) {
     state.displayableTextLength += component.content.length;
@@ -163,8 +162,8 @@ function registerUniqueIdentifiers(component: CanonicalMessageComponent, path: s
     }
     state.ids.set(component.id, `${path}.id`);
   }
-  if ("customId" in component && typeof component.customId === "string") {
-    const existing = state.customIds.get(component.customId);
+  if ("custom_id" in component && typeof component.custom_id === "string") {
+    const existing = state.customIds.get(component.custom_id);
     if (existing !== undefined) {
       validationFailure(
         rootContext(`${path}.customId`),
@@ -174,7 +173,7 @@ function registerUniqueIdentifiers(component: CanonicalMessageComponent, path: s
         { firstPath: existing },
       );
     }
-    state.customIds.set(component.customId, `${path}.customId`);
+    state.customIds.set(component.custom_id, `${path}.customId`);
   }
 
   if (component.type === ComponentType.ActionRow || component.type === ComponentType.Container || component.type === ComponentType.Section) {
@@ -196,25 +195,22 @@ function registerUniqueIdentifiers(component: CanonicalMessageComponent, path: s
 }
 
 /** Validates and normalizes any supported message component. */
-export function validateMessageComponent(input: MessageComponentInput): CanonicalMessageComponent {
+export function validateMessageComponent(input: MessageComponentInput): APIMessageComponent {
   return decodeMessageComponent(input, rootContext("component"));
 }
 
-/** Validates and normalizes an edit payload that migrates a legacy message to Components V2. */
-export function validateV2Message(input: MessageV2MigrationValidationInput): MessageV2MigrationReplyOptions;
-/** Validates and normalizes a complete Components V2 message payload. */
-export function validateV2Message(input: MessageV2EditValidationInput): MessageV2EditReplyOptions;
-/** Validates and normalizes a reply-compatible Components V2 message payload. */
-export function validateV2Message(input: MessageV2ReplyValidationInput): MessageV2ReplyOptions;
-export function validateV2Message(input: MessageV2ValidationInput): MessageV2EditReplyOptions | MessageV2MigrationReplyOptions | MessageV2ReplyOptions {
-  return decodeV2Message(input, rootContext("message"));
+/**
+ * Validates and normalizes a complete Components V2 message payload.
+ * Other message options are returned unchanged, with their own type.
+ */
+export function validateV2Message<const Input extends MessageV2ValidationInput>(
+  input: Input,
+): MessageV2Payload & Omit<Input, "components" | "flags"> {
+  return decodeV2Message(input, rootContext("message")) as MessageV2Payload & Omit<Input, "components" | "flags">;
 }
 
 /** Internal message decoder shared by the public validator and the message helper. */
-export function decodeV2Message(
-  input: MessageV2ValidationInput,
-  context: ValidationContext,
-): MessageV2EditReplyOptions | MessageV2MigrationReplyOptions | MessageV2ReplyOptions {
+export function decodeV2Message(input: unknown, context: ValidationContext): MessageV2Payload {
   const record = serializeInput(input, context);
   const resetFields: Readonly<Record<string, (value: unknown) => boolean>> = {
     content: value => value === null,
@@ -264,7 +260,7 @@ export function decodeV2Message(
     });
   }
 
-  const { components: _components, flags: _flags, ...options } = input;
+  const { components: _components, flags: _flags, ...options } = record;
   return {
     ...options,
     flags,

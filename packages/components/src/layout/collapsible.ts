@@ -1,24 +1,20 @@
-import type { APICollapsibleComponent, APICollapsibleItem } from "discord-api-types/v10";
 import type {
-  CollapsibleComponentData,
-  CollapsibleItemData,
-  FileComponentData,
-  MediaGalleryComponentData,
-  SeparatorComponentData,
-  TextDisplayComponentData,
-} from "discord.js";
-import type { MessageActionRow, MessageActionRowInput } from "./action-row";
-import type { CanonicalComponentData, ComponentBuilderLike } from "./component";
-import type { FileComponentInput } from "./file";
-import type { UpTo } from "./list-arguments";
-import type { MediaGalleryComponentInput } from "./media-gallery";
-import type { CanonicalSectionComponentData, SectionComponentInput } from "./section";
-import type { SeparatorComponentInput } from "./separator";
-import type { TextDisplayInput } from "./text";
+  APICollapsibleComponent,
+  APICollapsibleItem,
+} from "discord-api-types/v10";
+import type { FileComponentInput } from "../display/file";
+import type { MediaGalleryComponentInput } from "../display/media-gallery";
+import type { SeparatorComponentInput } from "../display/separator";
+import type { TextDisplayInput } from "../display/text";
+import type { MessageActionRowInput } from "../interactive/action-row";
+import type { ComponentBuilderLike } from "../shared/component";
+import type { CollapsibleComponentData, CollapsibleItemData } from "../shared/component-data";
+import type { UpTo } from "../shared/list-arguments";
+import type { SectionComponentInput } from "./section";
 import { ComponentType } from "discord-api-types/v10";
-import { resolveListArguments } from "./list-arguments";
-import { rootContext } from "./validation/context";
-import { decodeCollapsible } from "./validation/layout";
+import { resolveListArguments } from "../shared/list-arguments";
+import { rootContext } from "../validation/context";
+import { decodeCollapsible } from "../validation/layout";
 
 /** Any valid child of a {@link collapsible} item. Collapsibles and containers cannot be nested here. */
 export type CollapsibleChild
@@ -32,13 +28,13 @@ export type CollapsibleChild
 /** Flexible data, a `CollapsibleItemBuilder`, or a raw API collapsible item. */
 export type CollapsibleItemInput
   = | (Omit<CollapsibleItemData, "components"> & { readonly components: readonly CollapsibleChild[] })
+    | CollapsibleItemData
     | APICollapsibleItem
     | ComponentBuilderLike<APICollapsibleItem>;
 
 /** Discord.js data, builder, or raw API collapsible accepted by messages and containers. */
 export type CollapsibleComponentInput
   = | (Omit<CollapsibleComponentData, "items"> & { readonly items: readonly CollapsibleItemInput[] })
-    | CanonicalCollapsibleComponentData
     | CollapsibleComponentData
     | APICollapsibleComponent
     | ComponentBuilderLike<APICollapsibleComponent>;
@@ -50,30 +46,6 @@ export type CollapsibleOptions = Omit<CollapsibleComponentData, "type" | "items"
 
 /** Tuple enforcing Discord's limit of one to ten items per collapsible. */
 export type CollapsibleItemList = UpTo<CollapsibleItemInput, 10>;
-
-/** Canonical child stored in a validated collapsible item. */
-export type CanonicalCollapsibleChild
-  = | MessageActionRow
-    | CanonicalComponentData<FileComponentData, ComponentType.File>
-    | CanonicalComponentData<MediaGalleryComponentData, ComponentType.MediaGallery>
-    | CanonicalSectionComponentData
-    | CanonicalComponentData<SeparatorComponentData, ComponentType.Separator>
-    | CanonicalComponentData<TextDisplayComponentData, ComponentType.TextDisplay>;
-
-/** Canonical item stored in a validated collapsible. */
-export type CanonicalCollapsibleItemData = {
-  readonly label: string;
-  readonly description?: string;
-  readonly expanded?: boolean;
-  readonly components: readonly CanonicalCollapsibleChild[];
-};
-
-/** Canonical collapsible data returned by validation. */
-export type CanonicalCollapsibleComponentData = {
-  readonly type: ComponentType.Collapsible;
-  readonly id?: number;
-  readonly items: readonly CanonicalCollapsibleItemData[];
-};
 
 /**
  * Creates a collapsible whose items users can expand or collapse.
@@ -90,24 +62,24 @@ export type CanonicalCollapsibleComponentData = {
  * )
  * ```
  */
-export function collapsible(...items: CollapsibleItemList): CanonicalCollapsibleComponentData;
+export function collapsible(...items: CollapsibleItemList): APICollapsibleComponent;
 /**
  * Creates a collapsible with explicit options.
  *
  * @param options - Collapsible fields such as `id`.
  * @param items - One to ten items.
  */
-export function collapsible(options: Omit<CollapsibleOptions, "items">, ...items: CollapsibleItemList): CanonicalCollapsibleComponentData;
+export function collapsible(options: Omit<CollapsibleOptions, "items">, ...items: CollapsibleItemList): APICollapsibleComponent;
 /**
  * Creates a collapsible from a single object, for example when items are built dynamically.
  *
  * @param options - One to ten items, plus an optional `id`.
  */
-export function collapsible(options: CollapsibleOptions): CanonicalCollapsibleComponentData;
+export function collapsible(options: CollapsibleOptions): APICollapsibleComponent;
 export function collapsible(
   first: CollapsibleOptions | Omit<CollapsibleOptions, "items"> | CollapsibleItemInput,
   ...items: readonly CollapsibleItemInput[]
-): CanonicalCollapsibleComponentData {
+): APICollapsibleComponent {
   return decodeCollapsible({
     ...resolveListArguments("items", first, items),
     type: ComponentType.Collapsible,

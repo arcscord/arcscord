@@ -1,9 +1,11 @@
-import type { APIFileComponent } from "discord-api-types/v10";
-import type { FileComponentData } from "discord.js";
-import type { CanonicalComponentData, ComponentBuilderLike } from "./component";
+import type {
+  APIFileComponent,
+} from "discord-api-types/v10";
+import type { ComponentBuilderLike } from "../shared/component";
+import type { FileComponentData } from "../shared/component-data";
 import { ComponentType } from "discord-api-types/v10";
-import { rootContext } from "./validation/context";
-import { decodeFile } from "./validation/display";
+import { rootContext } from "../validation/context";
+import { decodeFile } from "../validation/display";
 
 /** Discord.js data, builder, or raw API file component accepted by layout helpers. */
 export type FileComponentInput
@@ -11,7 +13,7 @@ export type FileComponentInput
     | APIFileComponent
     | ComponentBuilderLike<APIFileComponent>;
 
-/** Options for {@link file}, derived from Discord.js component data. */
+/** Options for {@link file}. */
 export type FileOptions = Omit<FileComponentData, "type">;
 
 /**
@@ -24,6 +26,6 @@ export type FileOptions = Omit<FileComponentData, "type">;
  * file({ file: { url: "attachment://report.pdf" }, spoiler: true })
  * ```
  */
-export function file(options: FileOptions): CanonicalComponentData<FileComponentData, ComponentType.File> {
+export function file(options: FileOptions): APIFileComponent {
   return decodeFile({ ...options, type: ComponentType.File }, rootContext("file"));
 }

@@ -1,17 +1,15 @@
 import type { APICollapsibleComponent, APIOverflowMenuComponent } from "discord-api-types/v10";
 import type { InteractionReplyOptions, MessageCreateOptions } from "discord.js";
-import type { ButtonActionRow, OverflowMenuActionRow } from "./action-row";
-import type { CanonicalCollapsibleComponentData } from "./collapsible";
-import type { CanonicalOverflowMenuComponentData } from "./overflow-menu";
+import type { ButtonActionRow, OverflowMenuActionRow } from "../interactive/action-row";
 import { ButtonBuilder, CollapsibleBuilder, OverflowMenuBuilder, StringSelectMenuBuilder } from "discord.js";
 import { describe, expectTypeOf, it } from "vitest";
-import { actionRow } from "./action-row";
+import { actionRow } from "../interactive/action-row";
+import { menuActionItem, overflowMenu } from "../interactive/overflow-menu";
+import { v2Message } from "../message/message";
+import { validateCollapsible, validateMessageComponent, validateOverflowMenu } from "../validation";
 import { collapsible } from "./collapsible";
 import { container } from "./container";
-import { v2Message } from "./message";
-import { menuActionItem, overflowMenu } from "./overflow-menu";
 import { accessory, section } from "./section";
-import { validateCollapsible, validateMessageComponent, validateOverflowMenu } from "./validation";
 
 describe("overflow menu and collapsible public types", () => {
   it("keeps button-only rows narrow and widens rows with overflow menus", () => {
@@ -25,10 +23,10 @@ describe("overflow menu and collapsible public types", () => {
     actionRow(new StringSelectMenuBuilder(), menu);
   });
 
-  it("returns canonical data for every input form", () => {
-    expectTypeOf(validateOverflowMenu({} as APIOverflowMenuComponent)).toEqualTypeOf<CanonicalOverflowMenuComponentData>();
-    expectTypeOf(validateCollapsible({} as APICollapsibleComponent)).toEqualTypeOf<CanonicalCollapsibleComponentData>();
-    expectTypeOf(validateCollapsible(new CollapsibleBuilder())).toEqualTypeOf<CanonicalCollapsibleComponentData>();
+  it("returns API data for every input form", () => {
+    expectTypeOf(validateOverflowMenu({} as APIOverflowMenuComponent)).toEqualTypeOf<APIOverflowMenuComponent>();
+    expectTypeOf(validateCollapsible({} as APICollapsibleComponent)).toEqualTypeOf<APICollapsibleComponent>();
+    expectTypeOf(validateCollapsible(new CollapsibleBuilder())).toEqualTypeOf<APICollapsibleComponent>();
   });
 
   it("rejects invalid nesting before runtime", () => {
@@ -45,10 +43,10 @@ describe("overflow menu and collapsible public types", () => {
   it("limits groups and items passed as arguments", () => {
     const group = { components: [{ customId: "item", label: "Item" }] };
     const item = { label: "Item", components: ["Text"] };
-    expectTypeOf(overflowMenu(group, group)).toEqualTypeOf<CanonicalOverflowMenuComponentData>();
-    expectTypeOf(overflowMenu({ id: 1 }, group, group, group, group, group, group, group, group)).toEqualTypeOf<CanonicalOverflowMenuComponentData>();
-    expectTypeOf(collapsible(item, item)).toEqualTypeOf<CanonicalCollapsibleComponentData>();
-    expectTypeOf(collapsible({ id: 1 }, item, item, item, item, item, item, item, item, item, item)).toEqualTypeOf<CanonicalCollapsibleComponentData>();
+    expectTypeOf(overflowMenu(group, group)).toEqualTypeOf<APIOverflowMenuComponent>();
+    expectTypeOf(overflowMenu({ id: 1 }, group, group, group, group, group, group, group, group)).toEqualTypeOf<APIOverflowMenuComponent>();
+    expectTypeOf(collapsible(item, item)).toEqualTypeOf<APICollapsibleComponent>();
+    expectTypeOf(collapsible({ id: 1 }, item, item, item, item, item, item, item, item, item, item)).toEqualTypeOf<APICollapsibleComponent>();
     // @ts-expect-error An overflow menu holds at most eight groups.
     overflowMenu(group, group, group, group, group, group, group, group, group);
     // @ts-expect-error A collapsible holds at most ten items.

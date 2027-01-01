@@ -1,16 +1,16 @@
 import { ButtonStyle, ComponentType } from "discord-api-types/v10";
 import { CollapsibleBuilder, CollapsibleItemBuilder, ContainerBuilder, TextDisplayBuilder } from "discord.js";
 import { describe, expect, it } from "vitest";
-import { actionRow } from "./action-row";
+import { file } from "../display/file";
+import { mediaGallery } from "../display/media-gallery";
+import { separator } from "../display/separator";
+import { thumbnail } from "../display/thumbnail";
+import { actionRow } from "../interactive/action-row";
+import { v2Message } from "../message/message";
+import { validateCollapsible, validateContainer, validateMessageComponent } from "../validation";
 import { collapsible } from "./collapsible";
 import { container } from "./container";
-import { file } from "./file";
-import { mediaGallery } from "./media-gallery";
-import { v2Message } from "./message";
 import { accessory, section } from "./section";
-import { separator } from "./separator";
-import { thumbnail } from "./thumbnail";
-import { validateCollapsible, validateContainer, validateMessageComponent } from "./validation";
 
 const textItem = { label: "Item", components: ["Text"] };
 
@@ -97,7 +97,7 @@ describe("collapsible", () => {
           components: [{ type: ComponentType.Button, style: ButtonStyle.Primary, custom_id: "raw", label: "Raw" }],
         }],
       }],
-    })).toMatchObject({ items: [{ components: [{ components: [{ customId: "raw" }] }] }] });
+    })).toMatchObject({ items: [{ components: [{ components: [{ custom_id: "raw" }] }] }] });
   });
 
   it("accepts Discord's exact limits", () => {

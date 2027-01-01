@@ -1,9 +1,12 @@
-import type { APISeparatorComponent, SeparatorSpacingSize } from "discord-api-types/v10";
-import type { SeparatorComponentData } from "discord.js";
-import type { CanonicalComponentData, ComponentBuilderLike } from "./component";
+import type {
+  APISeparatorComponent,
+  SeparatorSpacingSize,
+} from "discord-api-types/v10";
+import type { ComponentBuilderLike } from "../shared/component";
+import type { SeparatorComponentData } from "../shared/component-data";
 import { ComponentType } from "discord-api-types/v10";
-import { rootContext } from "./validation/context";
-import { decodeSeparator } from "./validation/display";
+import { rootContext } from "../validation/context";
+import { decodeSeparator } from "../validation/display";
 
 /** String separator spacing shortcuts accepted by {@link separator}. */
 export type StringSeparatorSpacingSize = "small" | "large";
@@ -31,6 +34,6 @@ export type SeparatorOptions = Omit<SeparatorComponentData, "type" | "spacing"> 
  * separator({ divider: true, spacing: "large" })
  * ```
  */
-export function separator(options: SeparatorOptions = {}): CanonicalComponentData<SeparatorComponentData, ComponentType.Separator> {
+export function separator(options: SeparatorOptions = {}): APISeparatorComponent {
   return decodeSeparator({ ...options, type: ComponentType.Separator }, rootContext("separator"));
 }

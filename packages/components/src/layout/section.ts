@@ -1,14 +1,17 @@
-import type { APISectionComponent } from "discord-api-types/v10";
-import type { SectionComponentData, TextDisplayComponentData, ThumbnailComponentData } from "discord.js";
-import type { CanonicalButtonComponentData, DisplayButton } from "./action-row";
-import type { CanonicalComponentData, ComponentBuilderLike } from "./component";
-import type { CanonicalOverflowMenuComponentData, OverflowMenuInput } from "./overflow-menu";
-import type { TextDisplayInput } from "./text";
-import type { ThumbnailInput } from "./thumbnail";
+import type {
+  APISectionAccessoryComponent,
+  APISectionComponent,
+} from "discord-api-types/v10";
+import type { TextDisplayInput } from "../display/text";
+import type { ThumbnailInput } from "../display/thumbnail";
+import type { DisplayButton } from "../interactive/action-row";
+import type { OverflowMenuInput } from "../interactive/overflow-menu";
+import type { ComponentBuilderLike } from "../shared/component";
+import type { SectionComponentData } from "../shared/component-data";
 import { ComponentType } from "discord-api-types/v10";
-import { MessageComponentValidationError } from "./validation-error";
-import { isComponentInput, rootContext } from "./validation/context";
-import { decodeSection, decodeSectionAccessory } from "./validation/layout";
+import { isComponentInput, rootContext } from "../validation/context";
+import { decodeSection, decodeSectionAccessory } from "../validation/layout";
+import { MessageComponentValidationError } from "../validation/validation-error";
 
 /** Text accepted by {@link section}, including strings, Discord.js builders/data, and raw API data. */
 export type SectionTextInput = TextDisplayInput;
@@ -16,18 +19,12 @@ export type SectionTextInput = TextDisplayInput;
 /** An unwrapped Discord message button, overflow menu, or thumbnail accepted by {@link accessory}. */
 export type SectionAccessoryValue = DisplayButton | OverflowMenuInput | ThumbnailInput;
 
-/** Canonical accessory stored in a validated section. */
-export type CanonicalSectionAccessory
-  = | CanonicalButtonComponentData
-    | CanonicalOverflowMenuComponentData
-    | CanonicalComponentData<ThumbnailComponentData, ComponentType.Thumbnail>;
-
 const sectionAccessoryMarker: unique symbol = Symbol("arcscord.sectionAccessory");
 
 /** Branded wrapper produced by {@link accessory}; it can only be used as a section's final child. */
 export type SectionAccessory = {
   readonly [sectionAccessoryMarker]: true;
-  readonly value: CanonicalSectionAccessory;
+  readonly value: APISectionAccessoryComponent;
 };
 
 /** A text item or branded accessory accepted by {@link section}. */
@@ -36,13 +33,6 @@ export type SectionInput = SectionTextInput | SectionAccessory;
 /** Options for {@link section}; its text and accessory are positional children. */
 export type SectionOptions = Omit<SectionComponentData, "type" | "components" | "accessory">;
 
-/** Canonical section data returned by validation. */
-export type CanonicalSectionComponentData = Omit<SectionComponentData, "type" | "components" | "accessory"> & {
-  readonly type: ComponentType.Section;
-  readonly components: readonly CanonicalComponentData<TextDisplayComponentData, ComponentType.TextDisplay>[];
-  readonly accessory: CanonicalSectionAccessory;
-};
-
 /** Discord.js data/builder, raw API data, or a flexible section definition. */
 export type SectionComponentInput
   = | (Omit<SectionComponentData, "type" | "components" | "accessory"> & {
@@ -50,7 +40,6 @@ export type SectionComponentInput
     readonly components: readonly SectionTextInput[];
     readonly accessory: SectionAccessoryValue;
   })
-  | CanonicalSectionComponentData
   | SectionComponentData
   | APISectionComponent
   | ComponentBuilderLike<APISectionComponent>;
@@ -90,18 +79,18 @@ export function accessory(value: SectionAccessoryValue): SectionAccessory {
  * section("## Status", "Operational", accessory(thumbnail({ media: { url: iconUrl } })))
  * ```
  */
-export function section(...items: [SectionTextInput, ...SectionTextInput[], SectionAccessory]): CanonicalSectionComponentData;
+export function section(...items: [SectionTextInput, ...SectionTextInput[], SectionAccessory]): APISectionComponent;
 /**
  * Creates a section with explicit options.
  *
  * @param options - Section fields such as `id`.
  * @param items - One or more supported text children followed by exactly one accessory.
  */
-export function section(options: SectionOptions, ...items: [SectionTextInput, ...SectionTextInput[], SectionAccessory]): CanonicalSectionComponentData;
+export function section(options: SectionOptions, ...items: [SectionTextInput, ...SectionTextInput[], SectionAccessory]): APISectionComponent;
 export function section(
   first: SectionOptions | SectionTextInput,
   ...items: [SectionTextInput, ...SectionTextInput[], SectionAccessory] | [...SectionTextInput[], SectionAccessory]
-): CanonicalSectionComponentData {
+): APISectionComponent {
   const options = isOptionsObject(first) ? first : {};
   const allItems = isOptionsObject(first) ? items : [first, ...items];
   const possibleAccessory = allItems.at(-1);
