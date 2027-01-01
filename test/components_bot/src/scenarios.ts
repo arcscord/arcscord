@@ -6,29 +6,31 @@ import { fileURLToPath } from "node:url";
 import {
   accessory,
   actionRow,
+  button,
+  channelSelectMenu,
   collapsible,
   container,
   file,
+  linkButton,
   mediaGallery,
+  mentionableSelectMenu,
   menuActionItem,
   overflowMenu,
+  roleSelectMenu,
   section,
   separator,
+  stringSelectMenu,
   text,
   thumbnail,
+  userSelectMenu,
   v2Message,
 } from "@arcscord/components";
 import { ButtonStyle, ComponentType } from "discord-api-types/v10";
 import {
   AttachmentBuilder,
   ButtonBuilder,
-  ChannelSelectMenuBuilder,
-  ChannelType,
-  MentionableSelectMenuBuilder,
-  RoleSelectMenuBuilder,
-  StringSelectMenuBuilder,
+  StringSelectMenuOptionBuilder,
   TextDisplayBuilder,
-  UserSelectMenuBuilder,
 } from "discord.js";
 import { componentIds } from "./ids";
 import { runValidationSuite } from "./validation-suite";
@@ -104,29 +106,42 @@ export function interactionsScenario(): MessageV2Payload {
       { accentColor: 0xFEE75C },
       "# Interactive components\nEvery interaction is routed by this plain Discord.js bot.",
       actionRow(
-        testButton("Primary", componentIds.buttons.primary, ButtonStyle.Primary),
-        testButton("Secondary", componentIds.buttons.secondary, ButtonStyle.Secondary),
-        testButton("Success", componentIds.buttons.success, ButtonStyle.Success),
-        testButton("Danger", componentIds.buttons.danger, ButtonStyle.Danger),
-        new ButtonBuilder().setLabel("Link").setURL("https://arcscord.dev").setStyle(ButtonStyle.Link),
+        button({ label: "Primary", customId: componentIds.buttons.primary, style: "primary", emoji: "✨" }),
+        button({ label: "Secondary", customId: componentIds.buttons.secondary, style: "secondary" }),
+        button({ label: "Success", customId: componentIds.buttons.success, style: "success" }),
+        button({ label: "Danger", customId: componentIds.buttons.danger, style: "danger" }),
+        linkButton({ label: "Link", url: "https://arcscord.dev" }),
       ),
-      actionRow(new StringSelectMenuBuilder()
-        .setCustomId(componentIds.selects.string)
-        .setPlaceholder("Choose test values")
-        .setMinValues(1)
-        .setMaxValues(2)
-        .addOptions(
-          { label: "Alpha", value: "alpha", description: "First typed value" },
-          { label: "Beta", value: "beta", description: "Second typed value" },
-          { label: "Gamma", value: "gamma", description: "Third typed value" },
-        )),
-      actionRow(new UserSelectMenuBuilder().setCustomId(componentIds.selects.user).setPlaceholder("Select users")),
-      actionRow(new RoleSelectMenuBuilder().setCustomId(componentIds.selects.role).setPlaceholder("Select roles")),
-      actionRow(new MentionableSelectMenuBuilder().setCustomId(componentIds.selects.mentionable).setPlaceholder("Select mentionables")),
-      actionRow(new ChannelSelectMenuBuilder()
-        .setCustomId(componentIds.selects.channel)
-        .setPlaceholder("Select a text channel")
-        .addChannelTypes(ChannelType.GuildText)),
+      actionRow(stringSelectMenu({
+        customId: componentIds.selects.string,
+        placeholder: "Choose test values",
+        minValues: 1,
+        maxValues: 2,
+        options: [
+          "alpha",
+          { label: "Beta", value: "beta", description: "An option with a description", emoji: "🧪" },
+          new StringSelectMenuOptionBuilder().setLabel("Gamma").setValue("gamma"),
+        ],
+      })),
+      actionRow(userSelectMenu({ customId: componentIds.selects.user, placeholder: "Select users" })),
+      actionRow(roleSelectMenu({ customId: componentIds.selects.role, placeholder: "Select roles" })),
+      actionRow(mentionableSelectMenu({ customId: componentIds.selects.mentionable, placeholder: "Select mentionables" })),
+      actionRow(channelSelectMenu({
+        customId: componentIds.selects.channel,
+        placeholder: "Select a text channel",
+        channelTypes: ["guildText"],
+      })),
+    ),
+  );
+}
+
+export function modalsScenario(): MessageV2Payload {
+  return v2Message(
+    "# Modals\nEach button opens a modal. Together, they have every modal component.",
+    actionRow(
+      button({ label: "Text and menus", customId: componentIds.modals.inputs, style: "primary" }),
+      button({ label: "Choices", customId: componentIds.modals.choices, style: "primary" }),
+      button({ label: "Files and colors", customId: componentIds.modals.extras, style: "primary" }),
     ),
   );
 }

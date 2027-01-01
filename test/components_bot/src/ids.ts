@@ -11,6 +11,11 @@ export const componentIds = {
     section: "components:menu-item:section",
   },
   migration: "components:migration",
+  modals: {
+    choices: "components:modal:choices",
+    extras: "components:modal:extras",
+    inputs: "components:modal:inputs",
+  },
   selects: {
     channel: "components:select:channel",
     mentionable: "components:select:mentionable",

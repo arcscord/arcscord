@@ -1,6 +1,7 @@
 import type {
   ChatInputCommandInteraction,
   Interaction,
+  InteractionReplyOptions,
 } from "discord.js";
 import process from "node:process";
 import {
@@ -11,6 +12,7 @@ import {
   SlashCommandBuilder,
 } from "discord.js";
 import { componentIds } from "./ids";
+import { modals, readModal } from "./modals";
 import {
   inputsScenario,
   interactionsScenario,
@@ -19,6 +21,7 @@ import {
   menusScenario,
   migratedScenario,
   migrationStarter,
+  modalsScenario,
   validationScenario,
 } from "./scenarios";
 
@@ -33,10 +36,12 @@ if (!token || !applicationId) {
 const command = new SlashCommandBuilder()
   .setName("components")
   .setDescription("Test @arcscord/components without the Arcscord framework")
+  .addSubcommand(subcommand => subcommand.setName("all").setDescription("Send every scenario"))
   .addSubcommand(subcommand => subcommand.setName("layout").setDescription("Test layout and display helpers"))
   .addSubcommand(subcommand => subcommand.setName("media").setDescription("Test media, thumbnails and files"))
   .addSubcommand(subcommand => subcommand.setName("interactions").setDescription("Test buttons and every select-menu type"))
   .addSubcommand(subcommand => subcommand.setName("menus").setDescription("Test overflow menus, collapsibles and thumbnail sizes"))
+  .addSubcommand(subcommand => subcommand.setName("modals").setDescription("Test modals and every modal component"))
   .addSubcommand(subcommand => subcommand.setName("inputs").setDescription("Test helpers, builders and raw API data"))
   .addSubcommand(subcommand => subcommand.setName("validation").setDescription("Run every public runtime validator"))
   .addSubcommand(subcommand => subcommand.setName("migration").setDescription("Test legacy-to-Components-V2 migration"));
@@ -59,31 +64,39 @@ async function registerCommand(readyClient: Client<true>): Promise<void> {
   process.stdout.write("Registered /components globally. Discord may take time to propagate it.\n");
 }
 
+const scenarios: Readonly<Record<string, () => InteractionReplyOptions>> = {
+  layout: layoutScenario,
+  media: mediaScenario,
+  interactions: interactionsScenario,
+  menus: menusScenario,
+  modals: modalsScenario,
+  inputs: inputsScenario,
+  validation: validationScenario,
+  migration: migrationStarter,
+};
+
+function log(message: string): void {
+  process.stdout.write(`${message}\n`);
+}
+
 async function handleCommand(interaction: ChatInputCommandInteraction): Promise<void> {
-  switch (interaction.options.getSubcommand()) {
-    case "layout":
-      await interaction.reply(layoutScenario());
-      return;
-    case "media":
-      await interaction.reply(mediaScenario());
-      return;
-    case "interactions":
-      await interaction.reply(interactionsScenario());
-      return;
-    case "menus":
-      await interaction.reply(menusScenario());
-      return;
-    case "inputs":
-      await interaction.reply(inputsScenario());
-      return;
-    case "validation":
-      await interaction.reply(validationScenario());
-      return;
-    case "migration":
-      await interaction.reply(migrationStarter());
-      return;
-    default:
-      await interaction.reply({ content: "Unknown test scenario.", flags: MessageFlags.Ephemeral });
+  const requested = interaction.options.getSubcommand();
+  if (requested !== "all") {
+    await interaction.reply(scenarios[requested]!());
+    log(`ok scenario ${requested}`);
+    return;
+  }
+
+  await interaction.reply("Sending every scenario.");
+  for (const [name, scenario] of Object.entries(scenarios)) {
+    try {
+      await interaction.followUp(scenario());
+      log(`ok scenario ${name}`);
+    }
+    catch (error) {
+      log(`FAILED scenario ${name}: ${String(error)}`);
+      await interaction.followUp(`Scenario \`${name}\` failed. See the bot process output.`);
+    }
   }
 }
 
@@ -107,9 +120,24 @@ async function handleInteraction(interaction: Interaction): Promise<void> {
     return;
   }
 
+  if (interaction.isModalSubmit()) {
+    const values = JSON.stringify(readModal(interaction));
+    await interaction.reply({ content: `Modal received: \`${values}\``, flags: MessageFlags.Ephemeral });
+    log(`ok modal ${interaction.customId} ${values}`);
+    return;
+  }
+
   if (interaction.isButton()) {
+    const modal = modals[interaction.customId];
+    if (modal) {
+      await interaction.showModal(modal());
+      log(`ok open ${interaction.customId}`);
+      return;
+    }
+
     if (interaction.customId === componentIds.migration) {
       await interaction.update(migratedScenario());
+      log("ok migration");
       return;
     }
 
@@ -118,6 +146,7 @@ async function handleInteraction(interaction: Interaction): Promise<void> {
         content: `Button routed successfully: \`${interaction.customId}\``,
         flags: MessageFlags.Ephemeral,
       });
+      log(`ok button ${interaction.customId}`);
     }
     return;
   }
@@ -127,6 +156,7 @@ async function handleInteraction(interaction: Interaction): Promise<void> {
       content: `Menu item routed successfully: \`${interaction.customId}\``,
       flags: MessageFlags.Ephemeral,
     });
+    log(`ok menu item ${interaction.customId}`);
     return;
   }
 
@@ -136,6 +166,7 @@ async function handleInteraction(interaction: Interaction): Promise<void> {
       content: `Select routed successfully: \`${interaction.customId}\`\nValues: ${values.map(value => `\`${value}\``).join(", ") || "none"}`,
       flags: MessageFlags.Ephemeral,
     });
+    log(`ok select ${interaction.customId} (${values.length})`);
   }
 }
 

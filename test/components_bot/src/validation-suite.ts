@@ -7,6 +7,7 @@ import {
   isMessageComponentValidationError,
   mediaGallery,
   menuActionItem,
+  modalLabel,
   overflowMenu,
   section,
   separator,
@@ -18,10 +19,12 @@ import {
   validateCollapsible,
   validateContainer,
   validateFile,
+  validateLabel,
   validateMediaGallery,
   validateMediaGalleryItem,
   validateMenuActionItem,
   validateMessageComponent,
+  validateModal,
   validateOverflowMenu,
   validateSection,
   validateSelectMenu,
@@ -59,6 +62,7 @@ export function runValidationSuite(): string {
   const menu = overflowMenu({ groups: [{ components: [menuItem] }] });
   const collapsibleComponent = collapsible({ items: [{ label: "Validation", components: ["Validation collapsible"] }] });
   const message = v2Message(containerComponent);
+  const label = modalLabel({ label: "Validation", component: select });
 
   const checks: readonly ValidationCheck[] = [
     { name: "validateTextDisplay", run: () => validateTextDisplay(text("Valid")) },
@@ -76,6 +80,8 @@ export function runValidationSuite(): string {
     { name: "validateCollapsible", run: () => validateCollapsible(collapsibleComponent) },
     { name: "validateContainer", run: () => validateContainer(containerComponent) },
     { name: "validateMessageComponent", run: () => validateMessageComponent(button) },
+    { name: "validateLabel", run: () => validateLabel(label) },
+    { name: "validateModal", run: () => validateModal({ title: "Validation", customId: "validation-modal", components: [label] }) },
     { name: "validateV2Message", run: () => validateV2Message(message) },
   ];
 
