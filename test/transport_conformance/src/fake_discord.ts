@@ -21,6 +21,9 @@ export type FakeRequest = {
   files?: { name: string; content: string }[];
 };
 
+/** Command as saved by Discord. */
+type SavedCommand = { id: string; name: string; type?: number; [key: string]: unknown };
+
 type Session = { applicationId: string; shardId: number; socket: WebSocket };
 
 /**
@@ -30,11 +33,14 @@ type Session = { applicationId: string; shardId: number; socket: WebSocket };
 export class FakeDiscord {
   readonly sessions: Session[] = [];
   readonly requests: FakeRequest[] = [];
+  /** Published commands, indexed by the path which lists them. */
+  readonly commands: Record<string, SavedCommand[]> = {};
   readonly payloads: { op: number; d: unknown }[] = [];
   /** Answers a request instead of the default behaviour, for example with an error. */
   respond: ((request: FakeRequest) => Response | undefined) | undefined;
   /** IDs of the interactions which received their first answer. */
   private readonly answered = new Set<string>();
+  private lastCommandId = 1000;
   /** Close code sent instead of READY. */
   refuseWith: number | undefined;
   /** Never answers identify when enabled. */
@@ -81,7 +87,7 @@ export class FakeDiscord {
     if (path === "/gateway/bot") {
       this.onGatewayRequest?.();
     }
-    const response = this.respond?.(request) ?? this.answerInteraction(request);
+    const response = this.respond?.(request) ?? this.answerInteraction(request) ?? this.answerApplication(request, applicationId);
     if (response) {
       return response as never;
     }
@@ -124,13 +130,45 @@ export class FakeDiscord {
         });
   }
 
+  /** Saves the commands of the bot which sends the request. */
+  private answerApplication({ body, method, path }: FakeRequest, applicationId: string | undefined): Response | undefined {
+    if (path === "/applications/@me") {
+      return Response.json({ id: applicationId });
+    }
+    const [, owner] = path.match(/^\/applications\/(\d+)\/(?:guilds\/\d+\/)?commands$/) ?? [];
+    if (!owner) {
+      return undefined;
+    }
+    if (owner !== applicationId) {
+      return Response.json({ code: 20012, message: "Not authorized for this application" }, { status: 403 });
+    }
+
+    const current = this.commands[path] ?? [];
+    const isSame = (a: Omit<SavedCommand, "id">, b: Omit<SavedCommand, "id">): boolean =>
+      a.name === b.name && (a.type ?? 1) === (b.type ?? 1);
+    // A command keeps its ID when it is published again.
+    const save = (command: Omit<SavedCommand, "id">): SavedCommand =>
+      ({ ...command, id: current.find(saved => isSame(saved, command))?.id ?? String(++this.lastCommandId) }) as SavedCommand;
+    if (method === "PUT") {
+      this.commands[path] = body.map(save);
+    }
+    if (method === "POST") {
+      const saved = save(body);
+      this.commands[path] = [...current.filter(command => !isSame(command, body)), saved];
+      return Response.json(saved);
+    }
+    return Response.json(this.commands[path] ?? []);
+  }
+
   /** Sends a DM interaction, or a guild one when `guildId` is set, to one shard. */
-  sendInteraction(applicationId: string, { data, guildId, id = "100", shardId = 0 }: {
+  sendInteraction(applicationId: string, { data, guildId, id = "100", shardId = 0, type = 2 }: {
     /** Overrides the command data. */
     data?: object;
     guildId?: string;
     id?: string;
     shardId?: number;
+    /** 2 for a command, 4 for an autocomplete. */
+    type?: 2 | 4;
   } = {}): void {
     const user = { id: "7", username: "user", discriminator: "0", avatar: null, global_name: null };
     const session = this.sessions.findLast(candidate =>
@@ -145,7 +183,7 @@ export class FakeDiscord {
       d: {
         id,
         application_id: applicationId,
-        type: 2,
+        type,
         token: INTERACTION_TOKEN,
         version: 1,
         locale: "fr",

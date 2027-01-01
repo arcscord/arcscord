@@ -28,6 +28,20 @@ const resolved = {
   channels: { 13: entities.channel },
   attachments: { 14: entities.attachment },
 };
+const target = { user: entities.user, member: { roles: [], permissions: "0", joined_at: "2026-01-01T00:00:00Z" } };
+const message = {
+  id: "15",
+  channel_id: "5",
+  type: 0,
+  content: "quoted",
+  author: entities.user,
+  timestamp: "2026-01-01T00:00:00Z",
+  attachments: [],
+  components: [],
+  embeds: [],
+  mentions: [],
+  mention_roles: [],
+};
 const optionTypes = { string: 3, integer: 4, boolean: 5, user: 6, channel: 7, role: 8, mentionable: 9, number: 10, attachment: 11 };
 type OptionType = keyof typeof optionTypes;
 
@@ -54,9 +68,10 @@ const adapters = [
     modelId: "discordjs",
     adapter: discordjs as any,
     other: api as any,
-    createClient: (token: string): Client<any> => discordjs.createClient({
+    createClient: (token: string, data?: Record<string, unknown>): Client<any> => discordjs.createClient({
       name: token,
       token,
+      data,
       intents: [],
       rest: { makeRequest: discord.makeRequest, retries: 0 },
     }),
@@ -66,9 +81,10 @@ const adapters = [
     modelId: "api",
     adapter: api as any,
     other: discordjs as any,
-    createClient: (token: string): Client<any> => api.createClient({
+    createClient: (token: string, data?: Record<string, unknown>): Client<any> => api.createClient({
       name: token,
       token,
+      data,
       intents: 0,
       restOptions: { makeRequest: discord.makeRequest, retries: 0 },
     }),
@@ -81,6 +97,10 @@ describe.each(adapters)("$modelId commands", ({ adapter, createClient, file, oth
     return adapter.createCommand({ name: "ping", description: "Ping", ...definition });
   }
 
+  function subCommand(name: string, definition: object): unknown {
+    return adapter.createSubCommand({ name, description: "Subcommand", ...definition });
+  }
+
   function middleware(name: string, run: (this: any, ctx: any) => unknown): unknown {
     return new class extends adapter.CommandMiddleware {
       readonly name = name;
@@ -90,7 +110,7 @@ describe.each(adapters)("$modelId commands", ({ adapter, createClient, file, oth
 
   async function start(commands: AnyCommand<any>[], tokens = ["token-a"]): Promise<App<any>> {
     const app: App<any> = adapter.createApp({
-      clients: tokens.map(createClient),
+      clients: tokens.map(token => createClient(token)),
       commands,
       logger: { level: "trace", loggerFunc: (...args: unknown[]) => void logs.push(args.join(" ")) },
     });
@@ -127,13 +147,10 @@ describe.each(adapters)("$modelId commands", ({ adapter, createClient, file, oth
 
   describe("publication", () => {
     it("publishes without starting the client", async () => {
-      const saved = [{ id: "1", type: 1, name: "ping", description: "Ping" }, { id: "2", type: 1, name: "old", description: "Old" }];
-      discord.respond = ({ method, path }) => {
-        if (path === "/applications/@me") {
-          return Response.json({ id: "111" });
-        }
-        return path === "/applications/111/commands" ? Response.json(method === "GET" ? saved : [saved[0]]) : undefined;
-      };
+      discord.commands["/applications/111/commands"] = [
+        { id: "1", type: 1, name: "ping", description: "Ping" },
+        { id: "2", type: 1, name: "old", description: "Old" },
+      ];
 
       const [err, report] = await adapter.publishCommands(createClient("token-a"), { commands: [ping({ run: () => {} })] });
       expect(err).toBeNull();
@@ -149,6 +166,64 @@ describe.each(adapters)("$modelId commands", ({ adapter, createClient, file, oth
         { method: "PUT", path: "/applications/111/commands", body: [{ name: "ping" }] },
       ]);
       expect(discord.connections).toBe(0);
+    });
+
+    it("recognizes what it published, for every kind of command", async () => {
+      const run = (): void => {};
+      const choices = [{ name: "One", value: 1, nameLocalizations: { fr: "Un" } }];
+      const commands = [
+        ping({
+          nameLocalizations: { fr: "pong" },
+          options: {
+            count: { type: "integer", description: "Count", required: true, min_value: 0, choices },
+            place: { type: "channel", description: "Place", channel_types: ["guildText"] },
+          },
+          user: { name: "Ping user" },
+          message: { name: "Ping message" },
+          run,
+        }),
+        adapter.createCommand({
+          name: "mod",
+          description: "Moderation",
+          subCommands: [subCommand("ban", { run })],
+          subCommandGroups: { config: { description: "Settings", subCommands: [subCommand("set", { run })] } },
+        }),
+      ];
+      const client = createClient("token-a");
+      const names = ["slash:ping", "user:Ping user", "message:Ping message", "slash:mod"];
+      const publish = async (options: object): Promise<Record<string, string[]>> => {
+        const [err, report] = await adapter.publishCommands(client, { commands, guildId: "9", ...options });
+        expect(err).toBeNull();
+        return Object.fromEntries(Object.entries<{ name: string; type: string }[]>(report)
+          .map(([change, list]) => [change, list.map(({ name, type }) => `${type}:${name}`)]));
+      };
+      const path = "/applications/111/guilds/9/commands";
+
+      expect(await publish({ dryRun: true })).toMatchObject({ created: names });
+      expect(discord.commands[path]).toBeUndefined();
+      expect(await publish({})).toMatchObject({ created: names });
+      const ids = discord.commands[path].map(({ id }) => id);
+      expect(await publish({})).toEqual({ created: [], updated: [], unchanged: names, deleted: [] });
+      expect(discord.commands[path].map(({ id }) => id)).toEqual(ids);
+
+      const changed = { commands: [ping({ description: "Changed", run })] };
+      expect(await publish({ ...changed, mode: "upsert" })).toMatchObject({ updated: ["slash:ping"], deleted: [] });
+      expect(discord.commands[path]).toHaveLength(4);
+      expect(await publish(changed)).toMatchObject({ unchanged: ["slash:ping"], deleted: names.slice(1) });
+      expect(discord.commands[path]).toMatchObject([{ name: "ping", description: "Changed" }]);
+    });
+
+    it("tells which commands were published before a failure", async () => {
+      discord.respond = ({ body }) => body?.name === "second"
+        ? Response.json({ code: 50035, message: "Invalid Form Body" }, { status: 400 })
+        : undefined;
+      const commands = ["ping", "second", "third"].map(name => ping({ name, run: () => {} }));
+      const [err] = await adapter.publishCommands(createClient("token-a"), { commands, mode: "upsert" });
+      expect(err).toMatchObject({
+        code: "COMMAND_PUBLISH_FAILED",
+        metadata: { step: "publish", published: [{ type: "slash", name: "ping" }] },
+      });
+      expect(discord.commands["/applications/111/commands"]).toMatchObject([{ name: "ping" }]);
     });
 
     it("explains a refusal of Discord, without the token", async () => {
@@ -171,6 +246,301 @@ describe.each(adapters)("$modelId commands", ({ adapter, createClient, file, oth
       await vi.waitFor(() => expect(used).toEqual(["server"]));
       discord.sendInteraction("111", { guildId: "9" });
       await vi.waitFor(() => expect(used).toEqual(["server", "global"]));
+    });
+
+    it("comes back to the general command once the batch is unloaded", async () => {
+      const used: string[] = [];
+      const app = await start([ping({ run: () => void used.push("general") })]);
+      const [, batch] = app.loadCommands([ping({ run: () => void used.push("specific") })], { clients: ["token-a"] });
+      discord.sendInteraction("111", { id: "1" });
+      await vi.waitFor(() => expect(used).toEqual(["specific"]));
+      batch!.unload();
+      discord.sendInteraction("111", { id: "2" });
+      await vi.waitFor(() => expect(used).toEqual(["specific", "general"]));
+    });
+
+    it("reports a filter which fails, instead of running another command", async () => {
+      const run = vi.fn();
+      const app = await start([ping({ run })]);
+      app.loadCommands([ping({ run })], {
+        clients: () => {
+          throw new Error("broken filter");
+        },
+      });
+      discord.sendInteraction("111");
+      await expectReport(reportAsReply);
+      expect(run).not.toHaveBeenCalled();
+      expect(logs.join("\n")).toContain("COMMAND_FILTER_FAILED");
+    });
+
+    it("gives its commands to a custom bot added, published, then removed while running", async () => {
+      const app = await start([ping({ run: (ctx: any) => ctx.reply(`ping ${ctx.client.name}`) })]);
+      const branding = ping({ name: "branding", run: (ctx: any) => ctx.reply(`branding ${ctx.client.name}`) });
+      app.loadCommands([branding], { clients: client => client.data.kind === "custom" });
+      const publish = async (client: Client<any>): Promise<void> => {
+        expect((await adapter.publishCommands(client, { commands: app.commandsFor(client) }))[0]).toBeNull();
+      };
+      /** Uses a command, and returns the answer of the bot. */
+      let interactions = 0;
+      const answer = async (applicationId: string, name: string): Promise<string> => {
+        const id = String(++interactions);
+        discord.sendInteraction(applicationId, { id, data: { name } });
+        return vi.waitFor(() => {
+          const request = discord.requests.find(({ path }) => path.startsWith(`/interactions/${id}/`));
+          expect(request).toBeDefined();
+          return request!.body.data.content;
+        });
+      };
+
+      await publish(app.clients.get("token-a")!);
+      const [err, custom] = await app.clients.add(createClient("token-b", { kind: "custom" }));
+      expect(err).toBeNull();
+      await publish(custom!);
+      const publishedNames = (): string[][] => ["111", "222"].map(id =>
+        discord.commands[`/applications/${id}/commands`].map(({ name }) => name));
+      expect(publishedNames()).toEqual([["ping"], ["ping", "branding"]]);
+
+      expect(await answer("222", "branding")).toBe("branding token-b");
+      expect(await answer("222", "ping")).toBe("ping token-b");
+      expect(await answer("111", "ping")).toBe("ping token-a");
+      expect(await answer("111", "branding")).toContain("Error ID");
+
+      expect((await app.clients.remove("token-b"))[0]).toBeNull();
+      await vi.waitFor(() => expect(discord.openConnections).toBe(1));
+      expect(await answer("111", "ping")).toBe("ping token-a");
+      // Removing a bot changes nothing on Discord, so it can come back without being published.
+      expect(publishedNames()).toEqual([["ping"], ["ping", "branding"]]);
+      expect((await app.clients.add(createClient("token-b", { kind: "custom" })))[0]).toBeNull();
+      expect(await answer("222", "branding")).toBe("branding token-b");
+    });
+  });
+
+  describe("menus", () => {
+    const userMenu = { name: "ping", type: 2, target_id: target.user.id };
+    const messageMenu = { name: "ping", type: 3, target_id: message.id, resolved: { messages: { [message.id]: message } } };
+
+    it.each<[string, string | undefined, boolean]>([
+      ["a private message", undefined, false],
+      ["a known server", CACHED_GUILD, true],
+      ["an unknown server", "999", true],
+      ["a server which the target left", CACHED_GUILD, false],
+    ])("gives the target of a user menu in %s", async (_name, guildId, isMember) => {
+      let received: any;
+      await start([adapter.createCommand({ user: { name: "ping" }, run: (ctx: any) => void (received = ctx) })]);
+      discord.sendInteraction("111", {
+        guildId,
+        data: {
+          ...userMenu,
+          resolved: { users: { [target.user.id]: target.user }, ...(isMember && { members: { [target.user.id]: target.member } }) },
+        },
+      });
+      await expectSuccess();
+      expect(received).toMatchObject({ type: "user", user: { id: "7" }, targetUser: { id: target.user.id, username: "target" } });
+      expect(received.targetMember !== null).toBe(isMember);
+    });
+
+    it.each([undefined, CACHED_GUILD, "999"])("gives the target of a message menu in the server %s", async (guildId) => {
+      let received: any;
+      await start([adapter.createCommand({ message: { name: "ping" }, run: (ctx: any) => void (received = ctx) })]);
+      discord.sendInteraction("111", { guildId, data: messageMenu });
+      await expectSuccess();
+      expect(received).toMatchObject({ type: "message", targetMessage: { id: message.id, content: "quoted", author: { id: target.user.id } } });
+    });
+
+    it("shares a handler, its middlewares and its defer between surfaces of the same name", async () => {
+      await start([ping({
+        user: { name: "ping" },
+        message: { name: "ping" },
+        defer: true,
+        use: [middleware("surface", function (ctx) {
+          return this.next(ctx.type);
+        })],
+        run: (ctx: any) => ctx.editReply(ctx.additional.surface),
+      })]);
+      const interactions = [
+        ["slash", {}],
+        ["user", { ...userMenu, resolved: { users: { [target.user.id]: target.user } } }],
+        ["message", messageMenu],
+      ] as const;
+      for (const [index, [surface, data]] of interactions.entries()) {
+        discord.requests.length = 0;
+        discord.sendInteraction("111", { id: String(index), data });
+        await vi.waitFor(() => expect(discord.requests).toHaveLength(2));
+        expect(discord.requests).toMatchObject([{ body: { type: 5 } }, { method: "PATCH", body: { content: surface } }]);
+      }
+    });
+
+    it("does not run a command loaded for another surface", async () => {
+      const run = vi.fn();
+      await use({ run }, { data: messageMenu });
+      await expectReport(reportAsReply);
+      expect(run).not.toHaveBeenCalled();
+      expect(logs.join("\n")).toContain("COMMAND_NOT_FOUND");
+    });
+  });
+
+  describe("subcommands", () => {
+    const userOption = { type: "user", description: "User", required: true };
+    const path = (...names: string[]) => (options: object[] = []): object => ({
+      name: "mod",
+      options: names.reduceRight((children, name, index) =>
+        [{ name, type: index === names.length - 1 ? 1 : 2, options: children }], options),
+      resolved,
+    });
+
+    async function startMod(run: (name: string, ctx: any) => unknown): Promise<void> {
+      await start([adapter.createCommand({
+        name: "mod",
+        description: "Moderation",
+        subCommands: [
+          subCommand("ban", { options: { user: userOption }, run: (ctx: any) => run("ban", ctx) }),
+          subCommand("set", { run: (ctx: any) => run("set", ctx) }),
+        ],
+        subCommandGroups: {
+          config: {
+            description: "Settings",
+            subCommands: [subCommand("set", {
+              options: { user: userOption },
+              defer: "ephemeral",
+              use: [middleware("value", function () {
+                return this.next("config");
+              })],
+              run: (ctx: any) => run("config set", ctx),
+            })],
+          },
+        },
+      })]);
+    }
+
+    it("runs each one with its own options, middlewares and defer", async () => {
+      const calls: unknown[] = [];
+      await startMod((name, ctx) => void calls.push([name, ctx.options.user?.id, ctx.additional.value, ctx.deferred]));
+      const option = { name: "user", type: optionTypes.user, value: "11" };
+      const interactions = [path("ban")([option]), path("set")(), path("config", "set")([option])];
+      for (const [index, data] of interactions.entries()) {
+        discord.sendInteraction("111", { id: String(index), data });
+        await vi.waitFor(() => expect(calls).toHaveLength(index + 1));
+      }
+      expect(calls).toEqual([
+        ["ban", "11", undefined, false],
+        ["set", undefined, undefined, false],
+        ["config set", "11", "config", true],
+      ]);
+      expect(discord.requests).toMatchObject([{ body: { type: 5, data: { flags: MessageFlags.Ephemeral } } }]);
+    });
+
+    it.each<[string, object, string]>([
+      ["an unknown subcommand", path("missing")(), "COMMAND_NOT_FOUND"],
+      ["an unknown group", path("missing", "set")(), "COMMAND_NOT_FOUND"],
+      ["the command alone", { name: "mod" }, "COMMAND_NOT_FOUND"],
+      ["a missing option", path("ban")(), "required"],
+    ])("reports %s", async (_name, data, reason) => {
+      const run = vi.fn();
+      await startMod(run);
+      discord.sendInteraction("111", { data });
+      await expectReport(reportAsReply);
+      expect(run).not.toHaveBeenCalled();
+      expect(logs.join("\n")).toContain(reason);
+    });
+  });
+
+  describe("autocomplete", () => {
+    const options = {
+      query: { type: "string", description: "Query", autocomplete: true },
+      count: { type: "integer", description: "Count" },
+      user: { type: "user", description: "User" },
+    };
+    const filled = [
+      { name: "query", type: optionTypes.string, value: USER_TEXT, focused: true },
+      { name: "count", type: optionTypes.integer, value: 2 },
+      { name: "user", type: optionTypes.user, value: "11" },
+    ];
+
+    /** Types in the option of a command. */
+    async function complete(query: (ctx: any) => unknown, definition: object = {}): Promise<void> {
+      await use({ options, autocomplete: { query }, run: () => {}, ...definition }, { type: 4, data: { options: filled, resolved } });
+    }
+
+    async function expectLog(text: string): Promise<void> {
+      await vi.waitFor(() => expect(logs.join("\n")).toContain(text));
+    }
+
+    it("suggests choices from the text and the other options, without middlewares", async () => {
+      const guard = vi.fn();
+      let received: any;
+      await complete((ctx) => {
+        received = ctx;
+        return ctx.sendChoices([{ name: "One", value: "1", nameLocalizations: { fr: "Un" } }, { name: "Two", value: "2" }]);
+      }, { defer: true, use: [middleware("guard", guard)] });
+      await expectLog("autocomplete success");
+      expect(received).toMatchObject({ name: "query", value: USER_TEXT, user: { id: "7" } });
+      expect(received.options).toEqual({ count: 2 });
+      expect(received.reply).toBeUndefined();
+      expect(guard).not.toHaveBeenCalled();
+      expect(discord.requests).toMatchObject([{
+        authorization: null,
+        method: "POST",
+        path: CALLBACK,
+        body: {
+          type: 8,
+          data: { choices: [{ name: "One", value: "1", name_localizations: { fr: "Un" } }, { name: "Two", value: "2" }] },
+        },
+      }]);
+    });
+
+    it("completes a numeric option of a subcommand", async () => {
+      await start([adapter.createCommand({
+        name: "mod",
+        description: "Moderation",
+        subCommandGroups: {
+          config: {
+            description: "Settings",
+            subCommands: [subCommand("set", {
+              options: { level: { type: "integer", description: "Level", autocomplete: true } },
+              autocomplete: { level: (ctx: any) => ctx.sendChoices([Number(ctx.value), Number(ctx.value) * 10]) },
+              run: () => {},
+            })],
+          },
+        },
+      })]);
+      const level = { name: "level", type: optionTypes.integer, value: "4", focused: true };
+      discord.sendInteraction("111", {
+        type: 4,
+        data: { name: "mod", options: [{ name: "config", type: 2, options: [{ name: "set", type: 1, options: [level] }] }] },
+      });
+      await expectLog("autocomplete success");
+      expect(discord.requests).toMatchObject([{ body: { type: 8, data: { choices: [{ name: "4", value: 4 }, { name: "40", value: 40 }] } } }]);
+    });
+
+    it("sends choices only once, and up to 25", async () => {
+      let results: (string | undefined)[] = [];
+      await complete(async (ctx) => {
+        const tooMany = await ctx.sendChoices(Array.from({ length: 26 }, (_, index) => String(index)));
+        const sent = await Promise.all([ctx.sendChoices(["a"]), ctx.sendChoices(["b"])]);
+        results = [tooMany, ...sent].map(([err]) => err?.code);
+      });
+      await expectLog("autocomplete success");
+      expect(results).toEqual(["INTERACTION_OPERATION_FAILED", undefined, "INTERACTION_OPERATION_FAILED"]);
+      // Discord.js only notes an answer once sent, so the second one can reach Discord, which refuses it.
+      expect(discord.requests[0]).toMatchObject({ body: { data: { choices: [{ name: "a", value: "a" }] } } });
+    });
+
+    it.each<[string, (ctx: any) => unknown]>([
+      ["a returned failure", ctx => ctx.error(createFailure())],
+      ["an exception", () => { throw createFailure(); }],
+    ])("only logs %s", async (_name, fail) => {
+      await complete(fail);
+      await expectLog("expected failure");
+      expect(discord.requests).toHaveLength(0);
+    });
+
+    it("only logs choices refused by Discord", async () => {
+      discord.respond = ({ path }) => path === CALLBACK
+        ? Response.json({ code: 10062, message: "Unknown interaction" }, { status: 404 })
+        : undefined;
+      await complete(ctx => ctx.sendChoices(["a"]));
+      await expectLog("Unknown interaction");
+      expect(discord.requests).toHaveLength(1);
     });
   });
 
