@@ -75,6 +75,9 @@ importers:
 
   packages/adapter-api:
     dependencies:
+      '@arcscord/components':
+        specifier: workspace:^
+        version: link:../components
       '@arcscord/core':
         specifier: workspace:^
         version: link:../core
@@ -103,6 +106,9 @@ importers:
 
   packages/adapter-discordjs:
     dependencies:
+      '@arcscord/components':
+        specifier: workspace:^
+        version: link:../components
       '@arcscord/core':
         specifier: workspace:^
         version: link:../core
@@ -451,6 +457,9 @@ importers:
       '@arcscord/adapter-discordjs':
         specifier: workspace:^
         version: link:../../packages/adapter-discordjs
+      '@arcscord/components':
+        specifier: workspace:^
+        version: link:../../packages/components
       '@arcscord/core':
         specifier: workspace:^
         version: link:../../packages/core

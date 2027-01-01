@@ -10,6 +10,7 @@
   "devDependencies": {
     "@arcscord/adapter-api": "workspace:^",
     "@arcscord/adapter-discordjs": "workspace:^",
+    "@arcscord/components": "workspace:^",
     "@arcscord/core": "workspace:^",
     "@types/node": "^24.19.5",
     "@types/ws": "^8.18.1",

@@ -41,6 +41,7 @@
     "typecheck": "tsc -p tsconfig.eslint.json"
   },
   "dependencies": {
+    "@arcscord/components": "workspace:^",
     "@arcscord/core": "workspace:^",
     "@discordjs/rest": "^2.6.3",
     "@discordjs/ws": "^2.0.4",

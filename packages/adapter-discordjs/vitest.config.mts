@@ -1,6 +1,7 @@
-import { createVitestConfig } from "../../scripts/config/vitest.mts";
+import { componentsSourceAlias, createVitestConfig } from "../../scripts/config/vitest.mts";
 
 export default createVitestConfig({
+  resolve: { alias: componentsSourceAlias },
   test: {
     typecheck: {
       enabled: true,

@@ -1,6 +1,11 @@
 import type { ViteUserConfig } from "vitest/config";
 import { defaultExclude, defineConfig } from "vitest/config";
 
+/** Only for V2 packages, since V1 uses the published `@arcscord/components` 1.x. */
+export const componentsSourceAlias = {
+  "@arcscord/components": new URL("../../packages/components/src/index.ts", import.meta.url).pathname,
+};
+
 export function createVitestConfig(options: ViteUserConfig = {}): ViteUserConfig {
   const optionAlias = Array.isArray(options.resolve?.alias)
     ? {}
