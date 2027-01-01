@@ -20,7 +20,7 @@ import type {
 } from "discord-api-types/v10";
 import type { DisplayButton, MessageActionRow, MessageActionRowInput, SelectMenuInput } from "../interactive/action-row";
 import type { MenuActionItemInput, OverflowMenuInput } from "../interactive/overflow-menu";
-import type { ValidButtonStyle } from "./component-kinds";
+import type { StringChannelType, ValidButtonStyle } from "./component-kinds";
 import type { UnknownRecord, ValidationContext } from "./context";
 import {
   ButtonStyle,
@@ -32,6 +32,7 @@ import {
 import {
   actionRowComponentTypes,
   buttonStyleAliases,
+  channelTypeAliases,
   isButtonStyleAlias,
   isSelectMenuType,
   isValidButtonStyle,
@@ -48,6 +49,8 @@ import {
 } from "./context";
 import {
   assertComponentType,
+  assertRequiredMinimum,
+  assertUniqueValues,
   decodeArray,
   decodeBoolean,
   decodeComponentId,
@@ -201,7 +204,7 @@ export function decodeButton(input: unknown, context: ValidationContext): APIBut
 }
 
 function decodeSelectOption(value: unknown, context: ValidationContext): APISelectMenuOption {
-  const record = serializeInput(value, context);
+  const record = typeof value === "string" ? { label: value, value } : serializeInput(value, context);
   const label = requiredField(record, "label", context, (field, fieldContext) => decodeString(field, fieldContext, 1, 100, ComponentType.StringSelect));
   const optionValue = requiredField(record, "value", context, (field, fieldContext) => decodeString(field, fieldContext, 1, 100, ComponentType.StringSelect));
   const description = optionalField(record, "description", context, (field, fieldContext) => decodeString(field, fieldContext, 0, 100, ComponentType.StringSelect));
@@ -248,25 +251,6 @@ function decodeDefaultValues<Type extends DefaultValueType>(
   });
 }
 
-function assertUniqueValues<Value>(
-  values: readonly Value[],
-  context: ValidationContext,
-  componentType: number,
-  key: (value: Value) => string | number,
-  rule: string,
-): void {
-  const seen = new Set<string | number>();
-  values.forEach((value, index) => {
-    const identifier = key(value);
-    if (seen.has(identifier)) {
-      validationFailure(childContext(context, index), rule, `${context.path} cannot contain duplicate values`, componentType, {
-        value: identifier,
-      });
-    }
-    seen.add(identifier);
-  });
-}
-
 function assertDefaultMaximum(
   defaultValues: readonly unknown[] | undefined,
   context: ValidationContext,
@@ -281,7 +265,7 @@ function assertDefaultMaximum(
   }
 }
 
-function decodeSelectRecord(record: UnknownRecord, context: ValidationContext): APISelectMenuComponent {
+function decodeSelectRecord(record: UnknownRecord, context: ValidationContext, parent: "message" | "modal" = "message"): APISelectMenuComponent {
   const type = record.type;
   if (!isSelectMenuType(type)) {
     rejectUnexpectedComponentType(record, context, selectMenuComponentTypes);
@@ -301,14 +285,21 @@ function decodeSelectRecord(record: UnknownRecord, context: ValidationContext): 
       maxValues: effectiveMaximum,
     });
   }
-  const requiredProperty: { readonly required?: true } = required === true ? { required: true } : {};
+  if (parent === "modal") {
+    if (disabled === true) {
+      validationFailure(childContext(context, "disabled"), "modal-disabled-component", `${context.path} cannot be disabled in a modal`, type);
+    }
+    assertRequiredMinimum(minValues, required, context, type);
+  }
+  // Messages ignore this field, which is optional only in modals.
+  const keepsRequired = required === true || (parent === "modal" && required === false);
   const base = {
     type,
     custom_id: customId,
     ...(id === undefined ? {} : { id }),
     ...(placeholder === undefined ? {} : { placeholder }),
-    ...(disabled === undefined ? {} : { disabled }),
-    ...requiredProperty,
+    ...(disabled === undefined || parent === "modal" ? {} : { disabled }),
+    ...(keepsRequired ? { required } : {}),
     ...(minValues === undefined ? {} : { min_values: minValues }),
     ...(maxValues === undefined ? {} : { max_values: maxValues }),
   };
@@ -372,7 +363,8 @@ function decodeSelectRecord(record: UnknownRecord, context: ValidationContext): 
     if (!Array.isArray(value)) {
       validationFailure(fieldContext, "channel-types", `${fieldContext.path} must be an array`, type);
     }
-    const decoded = value.map((channelType, index) => {
+    const decoded = value.map((item, index) => {
+      const channelType = resolveChannelType(item);
       if (!isChannelType(channelType)) {
         validationFailure(childContext(fieldContext, index), "channel-types", `${fieldContext.path} must contain supported Discord channel types`, type);
       }
@@ -389,12 +381,23 @@ function decodeSelectRecord(record: UnknownRecord, context: ValidationContext): 
   } satisfies APIChannelSelectComponent;
 }
 
+function resolveChannelType(value: unknown): unknown {
+  return typeof value === "string" && Object.hasOwn(channelTypeAliases, value)
+    ? channelTypeAliases[value as StringChannelType]
+    : value;
+}
+
 function isChannelType(value: unknown): value is ChannelType {
   return typeof value === "number" && validChannelTypes.has(value);
 }
 
 export function decodeSelectMenu(input: unknown, context: ValidationContext): APISelectMenuComponent {
   return decodeSelectRecord(serializeInput(input, context), context);
+}
+
+/** Decodes the select menu of a modal label, where `required` is kept and `disabled` is refused. */
+export function decodeModalSelectMenu(record: UnknownRecord, context: ValidationContext): APISelectMenuComponent {
+  return decodeSelectRecord(record, context, "modal");
 }
 
 function decodeMenuActionItemStyle(value: unknown, context: ValidationContext): MenuActionItemStyle {

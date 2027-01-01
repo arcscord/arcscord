@@ -234,3 +234,34 @@ export function decodeNullableString(
 ): string | null {
   return value === null ? null : decodeString(value, context, minimum, maximum, componentType);
 }
+
+export function assertUniqueValues<Value>(
+  values: readonly Value[],
+  context: ValidationContext,
+  componentType: number,
+  key: (value: Value) => string | number,
+  rule: string,
+): void {
+  const seen = new Set<string | number>();
+  values.forEach((value, index) => {
+    const identifier = key(value);
+    if (seen.has(identifier)) {
+      validationFailure(childContext(context, index), rule, `${context.path} cannot contain duplicate values`, componentType, {
+        value: identifier,
+      });
+    }
+    seen.add(identifier);
+  });
+}
+
+/** Discord refuses a minimum of zero on a modal field that the user must fill. */
+export function assertRequiredMinimum(
+  minimum: number | undefined,
+  required: boolean | undefined,
+  context: ValidationContext,
+  componentType: number,
+): void {
+  if (minimum === 0 && required !== false) {
+    validationFailure(childContext(context, "minValues"), "modal-required-minimum", `${context.path}.minValues can only be 0 when required is false`, componentType);
+  }
+}

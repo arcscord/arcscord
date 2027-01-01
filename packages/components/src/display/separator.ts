@@ -11,9 +11,20 @@ import { decodeSeparator } from "../validation/display";
 /** String separator spacing shortcuts accepted by {@link separator}. */
 export type StringSeparatorSpacingSize = "small" | "large";
 
+/**
+ * Separator data has no required field and Discord.js does not type its `type`,
+ * so without these fields it would also accept any button or menu.
+ */
+type NotInteractive = {
+  readonly customId?: never;
+  readonly custom_id?: never;
+  readonly groups?: never;
+  readonly style?: never;
+};
+
 /** Discord.js data, raw API data, or a builder accepted as a separator child. */
 export type SeparatorComponentInput
-  = | (Omit<SeparatorComponentData, "spacing"> & {
+  = | (Omit<SeparatorComponentData, "spacing"> & NotInteractive & {
     readonly spacing?: SeparatorSpacingSize | StringSeparatorSpacingSize;
   })
   | APISeparatorComponent

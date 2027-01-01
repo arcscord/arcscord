@@ -1,7 +1,7 @@
 import type { StringThumbnailSize } from "../display/thumbnail";
 import type { StringMenuActionItemStyle } from "../interactive/overflow-menu";
 import type { UnknownRecord, ValidationContext } from "./context";
-import { ButtonStyle, ComponentType, MenuActionItemStyle, ThumbnailSize } from "discord-api-types/v10";
+import { ButtonStyle, ChannelType, ComponentType, MenuActionItemStyle, ThumbnailSize } from "discord-api-types/v10";
 import { childContext, componentTypeOf, validationFailure } from "./context";
 
 type ButtonStyleAliases = {
@@ -50,6 +50,35 @@ export const menuActionItemStyleAliases: Readonly<Record<StringMenuActionItemSty
   default: MenuActionItemStyle.Default,
   danger: MenuActionItemStyle.Danger,
   link: MenuActionItemStyle.Link,
+};
+
+/** Name of a server channel type. */
+export type StringChannelType
+  = | "guildText"
+    | "guildVoice"
+    | "guildCategory"
+    | "guildAnnouncement"
+    | "announcementThread"
+    | "publicThread"
+    | "privateThread"
+    | "guildStageVoice"
+    | "guildDirectory"
+    | "guildForum"
+    | "guildMedia";
+
+/** Names of the server channel types, the same as in Arcscord command options. */
+export const channelTypeAliases: Readonly<Record<StringChannelType, ChannelType>> = {
+  guildText: ChannelType.GuildText,
+  guildVoice: ChannelType.GuildVoice,
+  guildCategory: ChannelType.GuildCategory,
+  guildAnnouncement: ChannelType.GuildAnnouncement,
+  announcementThread: ChannelType.AnnouncementThread,
+  publicThread: ChannelType.PublicThread,
+  privateThread: ChannelType.PrivateThread,
+  guildStageVoice: ChannelType.GuildStageVoice,
+  guildDirectory: ChannelType.GuildDirectory,
+  guildForum: ChannelType.GuildForum,
+  guildMedia: ChannelType.GuildMedia,
 };
 
 export const thumbnailSizeAliases: Readonly<Record<StringThumbnailSize, ThumbnailSize>> = {
@@ -115,6 +144,22 @@ export const messageComponentTypes: readonly number[] = [
   ComponentType.MenuActionItem,
   ComponentType.Thumbnail,
   ...selectMenuComponentTypes,
+];
+
+export const labelComponentTypes: readonly number[] = [
+  ComponentType.TextInput,
+  ...selectMenuComponentTypes,
+  ComponentType.FileUpload,
+  ComponentType.RadioGroup,
+  ComponentType.CheckboxGroup,
+  ComponentType.Checkbox,
+  ComponentType.ColorPicker,
+];
+
+export const modalComponentTypes: readonly number[] = [
+  ComponentType.Label,
+  ComponentType.TextDisplay,
+  ComponentType.ActionRow,
 ];
 
 const knownComponentTypes = new Set<number>(

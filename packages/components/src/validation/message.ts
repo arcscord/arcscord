@@ -4,6 +4,7 @@ import type {
 } from "discord-api-types/v10";
 import type { MessageV2Payload } from "../message/message";
 import type { ValidationContext } from "./context";
+import type { UsedIdentifiers } from "./identifiers";
 import type { MessageComponentInput, MessageV2ValidationInput } from "./types";
 import { ComponentType, MessageFlags } from "discord-api-types/v10";
 import {
@@ -27,6 +28,7 @@ import {
   decodeTextDisplay,
   decodeThumbnail,
 } from "./display";
+import { createUsedIdentifiers, registerIdentifiers } from "./identifiers";
 import {
   decodeActionRow,
   decodeButton,
@@ -36,11 +38,9 @@ import {
 } from "./interactive";
 import { decodeCollapsible, decodeContainer, decodeContainerChild, decodeSection } from "./layout";
 
-type MessageTraversalState = {
+type MessageTraversalState = UsedIdentifiers & {
   count: number;
   displayableTextLength: number;
-  readonly ids: Map<number, string>;
-  readonly customIds: Map<string, string>;
 };
 
 const allowedV2MessageFlags = MessageFlags.SuppressEmbeds
@@ -149,32 +149,7 @@ function registerUniqueIdentifiers(component: APIMessageComponent, path: string,
   if (component.type === ComponentType.TextDisplay) {
     state.displayableTextLength += component.content.length;
   }
-  if (component.id !== undefined && component.id !== 0) {
-    const existing = state.ids.get(component.id);
-    if (existing !== undefined) {
-      validationFailure(
-        rootContext(`${path}.id`),
-        "unique-component-id",
-        `${path}.id duplicates the component id at ${existing}`,
-        component.type,
-        { id: component.id, firstPath: existing },
-      );
-    }
-    state.ids.set(component.id, `${path}.id`);
-  }
-  if ("custom_id" in component && typeof component.custom_id === "string") {
-    const existing = state.customIds.get(component.custom_id);
-    if (existing !== undefined) {
-      validationFailure(
-        rootContext(`${path}.customId`),
-        "unique-custom-id",
-        `${path}.customId duplicates the custom id at ${existing}`,
-        component.type,
-        { firstPath: existing },
-      );
-    }
-    state.customIds.set(component.custom_id, `${path}.customId`);
-  }
+  registerIdentifiers(component, path, state);
 
   if (component.type === ComponentType.ActionRow || component.type === ComponentType.Container || component.type === ComponentType.Section) {
     component.components.forEach((child, index) => registerUniqueIdentifiers(child, `${path}.components[${index}]`, state));
@@ -245,7 +220,7 @@ export function decodeV2Message(input: unknown, context: ValidationContext): Mes
   const components = record.components.map((component, index) => {
     return decodeTopLevelComponent(component, childContext(componentsContext, index));
   });
-  const state: MessageTraversalState = { count: 0, displayableTextLength: 0, ids: new Map(), customIds: new Map() };
+  const state: MessageTraversalState = { count: 0, displayableTextLength: 0, ...createUsedIdentifiers() };
   components.forEach((component, index) => registerUniqueIdentifiers(component, `message.components[${index}]`, state));
   if (state.count > 40) {
     validationFailure(componentsContext, "message-component-count", "message cannot contain more than 40 total components", undefined, {

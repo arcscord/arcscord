@@ -33,6 +33,8 @@ export type {
   SelectMenuInput,
   StringButtonStyle,
 } from "./interactive/action-row";
+export { button, linkButton, premiumButton } from "./interactive/button";
+export type { ButtonContent, ButtonOptions, LinkButtonOptions, PremiumButtonOptions } from "./interactive/button";
 export { menuActionItem, overflowMenu } from "./interactive/overflow-menu";
 export type {
   FlexibleMenuActionItemData,
@@ -45,6 +47,21 @@ export type {
   StringMenuActionItemStyle,
   TypedMenuActionItemInput,
 } from "./interactive/overflow-menu";
+export {
+  channelSelectMenu,
+  mentionableSelectMenu,
+  roleSelectMenu,
+  stringSelectMenu,
+  userSelectMenu,
+} from "./interactive/select-menu";
+export type {
+  ChannelSelectMenuOptions,
+  MentionableSelectMenuOptions,
+  RoleSelectMenuOptions,
+  SelectMenuOptionInput,
+  StringSelectMenuOptions,
+  UserSelectMenuOptions,
+} from "./interactive/select-menu";
 export { collapsible } from "./layout/collapsible";
 export type {
   CollapsibleChild,
@@ -78,6 +95,59 @@ export type {
   MessageV2Payload,
   MessageV2ResetFields,
 } from "./message/message";
+export {
+  createModalFields,
+  modalChannelSelect,
+  modalCheckbox,
+  modalCheckboxGroup,
+  modalFileUpload,
+  modalMentionableSelect,
+  modalRadioGroup,
+  modalRoleSelect,
+  modalStringSelect,
+  modalTextInput,
+  modalUserSelect,
+} from "./modal/fields";
+export type {
+  ModalChannelField,
+  ModalCheckboxField,
+  ModalCheckboxGroupField,
+  ModalField,
+  ModalFieldDefinition,
+  ModalFieldDefinitions,
+  ModalFieldOverrides,
+  ModalFields,
+  ModalFileField,
+  ModalMentionableField,
+  ModalOptionOverride,
+  ModalRadioField,
+  ModalRoleField,
+  ModalStringField,
+  ModalTextField,
+  ModalUserField,
+  StringTextInputStyle,
+} from "./modal/fields";
+
+export { buildModal, modalLabel } from "./modal/modal";
+export type {
+  LabelChildInput,
+  LabelInput,
+  ModalComponentInput,
+  ModalInput,
+  ModalLabelOptions,
+  ModalOptions,
+} from "./modal/modal";
+export type {
+  CheckboxComponentData,
+  CheckboxGroupComponentData,
+  ColorPickerComponentData,
+  ComponentInLabelData,
+  FileUploadComponentData,
+  GroupOptionData,
+  LabelComponentData,
+  ModalActionRowData,
+  RadioGroupComponentData,
+} from "./modal/modal-data";
 export type { BaseComponentData, ComponentBuilderLike } from "./shared/component";
 export type {
   ActionRowData,
@@ -118,10 +188,12 @@ export {
   validateCollapsible,
   validateContainer,
   validateFile,
+  validateLabel,
   validateMediaGallery,
   validateMediaGalleryItem,
   validateMenuActionItem,
   validateMessageComponent,
+  validateModal,
   validateOverflowMenu,
   validateSection,
   validateSelectMenu,
@@ -134,6 +206,7 @@ export type {
   MessageComponentInput,
   MessageV2ValidationInput,
 } from "./validation";
+export type { StringChannelType } from "./validation/component-kinds";
 export {
   isMessageComponentValidationError,
   MessageComponentValidationError,

@@ -22,6 +22,7 @@ export {
   validateMessageComponent,
   validateV2Message,
 } from "./message";
+export { validateLabel, validateModal } from "./modal";
 export type {
   MessageComponentInput,
   MessageV2ValidationInput,
