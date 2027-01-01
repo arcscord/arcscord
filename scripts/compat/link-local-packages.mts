@@ -43,10 +43,6 @@ type ExampleManifest = {
 };
 
 const localPackages: Record<string, LocalPackage> = {
-  "@arcscord/components": {
-    tarball: "components.tgz",
-    transitiveOf: ["arcscord"],
-  },
   "@arcscord/error": {
     tarball: "error.tgz",
     transitiveOf: ["arcscord", "@arcscord/middleware"],

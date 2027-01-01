@@ -10,7 +10,7 @@
     "smoke": "pnpm smoke:esm && pnpm smoke:cjs"
   },
   "dependencies": {
-    "@arcscord/components": "file:vendor/components.tgz",
+    "@arcscord/components": "^1.1.0",
     "@arcscord/error": "file:vendor/error.tgz",
     "@arcscord/webhooks": "file:vendor/webhooks.tgz",
     "arcscord": "file:vendor/arcscord.tgz",

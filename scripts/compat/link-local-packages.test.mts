@@ -24,7 +24,6 @@ it("adds local tarballs without losing existing dependency overrides", () => {
       encoding: "utf8",
     });
     expect(JSON.parse(result)).toEqual({
-      "@arcscord/components": `file:${join(vendor, "components.tgz")}`,
       "@arcscord/error": `file:${join(vendor, "error.tgz")}`,
       "arcscord": `file:${join(vendor, "arcscord.tgz")}`,
       "katex@^0.16.0": "0.18.10",

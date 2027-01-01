@@ -5,7 +5,6 @@
     "noEmit": true,
     "paths": {
       "#/*": ["../../packages/arcscord/src/*"],
-      "@arcscord/components": ["../../packages/components/src/index.ts"],
       "@arcscord/error": ["../../packages/error/src/index.ts"],
       "@arcscord/webhooks": ["../../packages/webhooks/src/index.ts"],
       "@arcscord/webhooks/testing": ["../../packages/webhooks/src/testing/index.ts"],

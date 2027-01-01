@@ -17,7 +17,6 @@ export function createVitestConfig(options: ViteUserConfig = {}): ViteUserConfig
         "@arcscord/core/testing": new URL("../../packages/core/src/testing/index.ts", import.meta.url).pathname,
         "@arcscord/core": new URL("../../packages/core/src/index.ts", import.meta.url).pathname,
         "@arcscord/better-error": new URL("../../packages/better_error/src/index.ts", import.meta.url).pathname,
-        "@arcscord/components": new URL("../../packages/components/src/index.ts", import.meta.url).pathname,
         "@arcscord/error": new URL("../../packages/error/src/index.ts", import.meta.url).pathname,
         "@arcscord/webhooks/testing": new URL("../../packages/webhooks/src/testing/index.ts", import.meta.url).pathname,
         "@arcscord/webhooks": new URL("../../packages/webhooks/src/index.ts", import.meta.url).pathname,

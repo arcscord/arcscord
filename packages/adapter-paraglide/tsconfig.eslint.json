@@ -3,7 +3,6 @@
   "compilerOptions": {
     "paths": {
       "#/*": ["../arcscord/src/*"],
-      "@arcscord/components": ["../components/src/index.ts"],
       "@arcscord/error": ["../error/src/index.ts"],
       "arcscord": ["../arcscord/src/index.ts"]
     }
