@@ -3,7 +3,7 @@ import type { ArcModel } from "../../model";
 import type { RestRequest } from "../../transport";
 import type { PublishCommandsOptions } from "./command_publisher";
 import { beforeEach, describe, expect, it } from "vitest";
-import { Client, commandsToJSON, createCommandFactory, createSubCommandFactory, publishCommands } from "../..";
+import { Client, commandDiagnostics, commandsToJSON, createCommandFactory, createSubCommandFactory, publishCommands } from "../..";
 import { createFakeTransport, FakeRest } from "../../testing";
 
 const createCommand = createCommandFactory<ArcModel>("test");
@@ -252,4 +252,19 @@ describe("validation", () => {
     rest = new FakeRest();
     expect((await publish({ commands: [named("a")] }))[0]?.metadata).toMatchObject({ step: "read-commands", published: [] });
   });
+});
+
+it("publishes diagnostics, even when nothing could be sent", async () => {
+  const messages: unknown[] = [];
+  const listener = (message: unknown): void => void messages.push(message);
+  commandDiagnostics.publish.subscribe(listener);
+  const [, report] = await publish({ commands: [named("a")], guildId: "5", mode: "upsert" });
+  const [err] = await publish({});
+  commandDiagnostics.publish.unsubscribe(listener);
+  expect(messages).toMatchObject([
+    { phase: "start", clientName: "main", guildId: "5", mode: "upsert", dryRun: false },
+    { phase: "end", report },
+    { phase: "start", guildId: undefined, mode: "replace" },
+    { phase: "error", error: err },
+  ]);
 });

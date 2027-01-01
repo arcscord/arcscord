@@ -8,8 +8,10 @@ import type { CommandSurface } from "../context/command_context.type";
 import type { AnyCommand } from "../definition/command.type";
 import { anyToError, error, ok } from "@arcscord/error";
 import { ApplicationCommandType } from "discord-api-types/v10";
+import { startDiagnostic } from "../../diagnostics/diagnostic_operation";
 import { ArcscordError } from "../../errors";
 import { createValidationError, validateCommand } from "../definition/command_validation";
+import { commandDiagnostics } from "../diagnostics/command_diagnostics";
 import { isSameDefinition } from "./command_comparison";
 import { commandsToJSON } from "./command_transformer";
 
@@ -69,6 +71,23 @@ const surfaces: { readonly [type: number]: CommandSurface | undefined } = {
  * ```
  */
 export async function publishCommands<Model extends ArcModel>(
+  client: Client<Model>,
+  options: PublishCommandsOptions<Model>,
+): Promise<Result<PublishReport, PublishError>> {
+  const { commands, dryRun = false, guildId, mode = "replace" } = options;
+  const diagnostic = startDiagnostic(commandDiagnostics.publish, () =>
+    ({ commands, clientName: client.name, guildId, mode, dryRun }));
+  const result = await publish(client, options);
+  if (result[0] === null) {
+    diagnostic?.end({ report: result[1] });
+  }
+  else {
+    diagnostic?.fail({ error: result[0] });
+  }
+  return result;
+}
+
+async function publish<Model extends ArcModel>(
   client: Client<Model>,
   options: PublishCommandsOptions<Model>,
 ): Promise<Result<PublishReport, PublishError>> {

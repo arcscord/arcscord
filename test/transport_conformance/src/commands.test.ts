@@ -3,7 +3,7 @@ import { Buffer } from "node:buffer";
 import { inspect } from "node:util";
 import * as api from "@arcscord/adapter-api";
 import * as discordjs from "@arcscord/adapter-discordjs";
-import { ArcscordError } from "@arcscord/core";
+import { ArcscordError, commandDiagnostics } from "@arcscord/core";
 import { MessageFlags } from "discord-api-types/v10";
 import { EmbedBuilder } from "discord.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -48,16 +48,25 @@ type OptionType = keyof typeof optionTypes;
 let discord: FakeDiscord;
 let logs: string[];
 let running: App<any>[];
+let diagnostics: any[];
+const channels = [commandDiagnostics.execute, commandDiagnostics.autocomplete, commandDiagnostics.publish];
+const onDiagnostic = (message: unknown): void => void diagnostics.push(message);
 
 beforeEach(async () => {
   discord = await FakeDiscord.create(TOKENS);
   logs = [];
   running = [];
+  diagnostics = [];
+  channels.forEach(channel => channel.subscribe(onDiagnostic));
 });
 
 afterEach(async () => {
   await Promise.all(running.map(app => app.stop()));
   await discord.close();
+  channels.forEach(channel => channel.unsubscribe(onDiagnostic));
+  const published = inspect(diagnostics, { depth: 8 });
+  expect(published).not.toContain(INTERACTION_TOKEN);
+  expect(published).not.toContain(USER_TEXT);
   expect(logs.join("\n")).not.toContain(INTERACTION_TOKEN);
   expect(logs.join("\n")).not.toContain(USER_TEXT);
 });
@@ -831,6 +840,33 @@ describe.each(adapters)("$modelId commands", ({ adapter, createClient, file, oth
       expect(run).not.toHaveBeenCalled();
       expect(discord.requests).toHaveLength(1);
     });
+  });
+
+  it("publishes diagnostics about commands, autocomplete and publication", async () => {
+    await start([ping({
+      options: { query: { type: "string", description: "Query", autocomplete: true } },
+      autocomplete: { query: (ctx: any) => ctx.sendChoices([]) },
+      run: (ctx: any) => ctx.error(createFailure()),
+    })]);
+    discord.sendInteraction("111", { guildId: CACHED_GUILD });
+    await expectReport(reportAsReply);
+    discord.sendInteraction("111", {
+      id: "101",
+      type: 4,
+      data: { options: [{ name: "query", type: optionTypes.string, value: USER_TEXT, focused: true }] },
+    });
+    await vi.waitFor(() => expect(diagnostics).toHaveLength(4));
+    await adapter.publishCommands(createClient("token-a"), { commands: [ping({ run: () => {} })] });
+
+    const origin = { commandName: "ping", clientName: "token-a", shardId: 0, userId: "7", channelId: "5" };
+    expect(diagnostics).toMatchObject([
+      { ...origin, phase: "start", type: "slash", interactionId: "100", guildId: CACHED_GUILD },
+      { ...origin, phase: "error", status: "failure", error: { message: "expected failure" }, incidentId: expect.any(String) },
+      { ...origin, phase: "start", optionName: "query", interactionId: "101", guildId: null },
+      { ...origin, phase: "end", optionName: "query" },
+      { phase: "start", clientName: "token-a", mode: "replace", dryRun: false },
+      { phase: "end", report: { created: [{ type: "slash", name: "ping" }] } },
+    ]);
   });
 
   it("runs in private messages, and in known or unknown servers", async () => {

@@ -45,6 +45,13 @@ export type {
   SlashParentDefinition,
   SubCommandDefinition,
 } from "./definition/command_definition.type";
+export { commandDiagnostics } from "./diagnostics/command_diagnostics";
+export type {
+  CommandAutocompleteDiagnostic,
+  CommandExecuteDiagnostic,
+  CommandLoadDiagnostic,
+  CommandPublishDiagnostic,
+} from "./diagnostics/command_diagnostics";
 export type {
   CommandErrorInfos,
   CommandErrorMessage,

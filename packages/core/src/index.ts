@@ -2,6 +2,7 @@ export * from "./app";
 export * from "./client";
 export * from "./command";
 export * from "./context";
+export * from "./diagnostics";
 export * from "./errors";
 export * from "./execution";
 export * from "./interaction";

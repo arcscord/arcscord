@@ -2,10 +2,12 @@ import type { IncomingAutocomplete, IncomingCommand, InteractionResponder, Optio
 import type { ArcModel } from "../model";
 import type { CommandErrorMessage, CommandExecutionHandler } from "./execution/command_execution.type";
 import type { OptionsList } from "./option/option.type";
+import { channel } from "node:diagnostics_channel";
+import { inspect } from "node:util";
 import { error } from "@arcscord/error";
 import { MessageFlags } from "discord-api-types/v10";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { App, ArcLogger, ArcscordError, Client, CommandMiddleware, createCommandFactory, createSubCommandFactory } from "..";
+import { App, ArcLogger, ArcscordError, Client, commandDiagnostics, CommandMiddleware, createCommandFactory, createSubCommandFactory } from "..";
 import { createFakeTransport } from "../testing";
 import { CommandManager } from "./command_manager.class";
 
@@ -877,5 +879,98 @@ describe("error message", () => {
     expect(sent).toEqual([["reply", { content: expect.stringContaining("Error ID"), flags: MessageFlags.Ephemeral }]]);
     expect(logs.join()).toContain(message);
     expect(logs.join()).toContain("original failure");
+  });
+});
+
+describe("diagnostics", () => {
+  let messages: any[];
+  const listener = (message: unknown): void => void messages.push(message);
+
+  beforeEach(() => {
+    messages = [];
+  });
+
+  /** Keeps the messages published while `run` is running. */
+  async function observe(name: keyof typeof commandDiagnostics, run: () => unknown): Promise<any[]> {
+    commandDiagnostics[name].subscribe(listener);
+    await run();
+    expect(commandDiagnostics[name].unsubscribe(listener)).toBe(true);
+    return messages;
+  }
+
+  it("uses documented names, shared by the process", () => {
+    for (const name of ["load", "execute", "autocomplete", "publish"] as const) {
+      expect(commandDiagnostics[name]).toBe(channel(`arcscord:command:${name}`));
+    }
+  });
+
+  it("publishes the two phases of a load, with its error", async () => {
+    const command = createCommand({ ...base, run: () => {} });
+    const scope = { guilds: ["1"] };
+    await observe("load", () => {
+      manager.load([command], scope);
+      manager.load([command], scope);
+    });
+    expect(messages).toMatchObject([
+      { phase: "start", commands: [command], scope },
+      { phase: "end", commands: [command] },
+      { phase: "start" },
+      { phase: "error", error: { code: "COMMAND_VALIDATION_FAILED" } },
+    ]);
+    expect(messages[0].operationId).toBe(messages[1].operationId);
+    expect(messages[1].operationId).not.toBe(messages[2].operationId);
+  });
+
+  it("publishes the outcome of a command, with the ID of its failure", async () => {
+    load(
+      createCommand({ ...base, run: () => {} }),
+      createCommand({ ...base, name: "stop", use: [new Step("guard", () => ({ status: "cancel" }))], run: () => {} }),
+      createCommand({
+        ...base,
+        name: "crash",
+        run: () => {
+          throw new Error("crashed");
+        },
+      }),
+    );
+    await observe("execute", async () => {
+      for (const name of ["ping", "stop", "crash", "missing"]) {
+        await handle(name);
+      }
+    });
+    expect(messages.filter(({ phase }) => phase === "start")).toHaveLength(4);
+    const ended = messages.filter(({ phase }) => phase !== "start");
+    expect(ended).toMatchObject([
+      { commandName: "ping", phase: "end", status: "success", interactionId: "100", shardId: undefined },
+      { commandName: "stop", phase: "end", status: "cancelled" },
+      { commandName: "crash", phase: "error", status: "defect", error: { message: "crashed" } },
+      { commandName: "missing", phase: "error", status: "failure", error: { code: "COMMAND_NOT_FOUND" } },
+    ]);
+    expect(ended[2].durationMs).toBe(ended[2].endedAt - ended[2].startedAt);
+    expect(logs.join()).toContain(ended[2].incidentId);
+    expect(inspect(messages, { depth: 8 })).not.toContain(TOKEN);
+  });
+
+  it("publishes the failure of an autocomplete", async () => {
+    load(createCommand({
+      ...base,
+      options: { a: { type: "string", description: "d", autocomplete: true } },
+      autocomplete: {
+        a: () => {
+          throw new Error("crashed");
+        },
+      },
+      run: () => {},
+    }));
+    await observe("autocomplete", () => handle("ping", { type: "autocomplete", focused: { name: "a", value: "typed" } }));
+    expect(messages).toMatchObject([{ phase: "start", optionName: "a" }, { phase: "error", status: "defect", error: { message: "crashed" } }]);
+    expect(inspect(messages, { depth: 8 })).not.toContain("typed");
+  });
+
+  it("never publishes an end without its start", async () => {
+    load(createCommand({ ...base, run: () => commandDiagnostics.execute.subscribe(listener) }));
+    await handle("ping");
+    commandDiagnostics.execute.unsubscribe(listener);
+    expect(messages).toEqual([]);
   });
 });

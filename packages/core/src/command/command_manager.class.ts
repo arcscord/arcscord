@@ -13,17 +13,21 @@ import type { CommandBatch, CommandScope } from "./registry/command_scope.type";
 import { randomUUID } from "node:crypto";
 import { error, ok } from "@arcscord/error";
 import { MessageFlags } from "discord-api-types/v10";
+import { startDiagnostic } from "../diagnostics/diagnostic_operation";
 import { ArcscordError } from "../errors";
 import { createExecutionControls, runExecutionChain } from "../execution/execution_chain";
 import { normalizeHandlerReturn } from "../execution/execution_exit";
 import { createAutocompleteContext, createCommandContext } from "./context/command_context";
 import { isParentCommand } from "./definition/command_validation";
+import { commandDiagnostics } from "./diagnostics/command_diagnostics";
 import { createDefaultErrorMessage, sendErrorMessage } from "./execution/error_message";
 import { parseOptions } from "./option/option_parser";
 import { CommandRegistry } from "./registry/command_registry.class";
 
 /** `cancelled` when a middleware stopped the command normally. */
 type CommandExit = ExecutionExit<string | true> | { status: "cancelled" };
+
+type FailedExit = Exclude<ExecutionExit<unknown>, { status: "success" }>;
 
 type CommandManagerOptions<Model extends ArcModel> = {
   adapter: InteractionAdapter<Model>;
@@ -60,7 +64,15 @@ export class CommandManager<Model extends ArcModel = ArcModel> {
 
   /** Adds every command, or none of them when one is invalid. */
   load(commands: readonly AnyCommand<Model>[], scope?: CommandScope<Model>): Result<CommandBatch<Model>, ArcscordError<"COMMAND_VALIDATION_FAILED">> {
-    return this.registry.load(commands, scope);
+    const diagnostic = startDiagnostic(commandDiagnostics.load, () => ({ commands, scope: scope ?? {} }));
+    const loaded = this.registry.load(commands, scope);
+    if (loaded[0] === null) {
+      diagnostic?.end({});
+    }
+    else {
+      diagnostic?.fail({ error: loaded[0] });
+    }
+    return loaded;
   }
 
   /** Lists the commands to publish for a client, globally or in one server. */
@@ -144,6 +156,8 @@ export class CommandManager<Model extends ArcModel = ArcModel> {
     resolution: Result<ResolvedCommand<Model>, ArcscordError>,
     meta: CommandMeta,
   ): Promise<void> {
+    const diagnostic = startDiagnostic(commandDiagnostics.execute, () =>
+      ({ ...describeOrigin(origin, incoming, meta.command), type: incoming.type }));
     const controls = createExecutionControls<string | true>(Date.now());
     const [notFound, resolved] = resolution;
     const command = resolved?.command;
@@ -179,6 +193,12 @@ export class CommandManager<Model extends ArcModel = ArcModel> {
     }, hidden => void this.logOutcome(hidden, meta));
 
     const failed = this.logOutcome(outcome, meta);
+    if (failed) {
+      diagnostic?.fail({ ...describeFailure(failed.exit), incidentId: failed.incidentId });
+    }
+    else {
+      diagnostic?.end({ status: outcome.kind === "cancelled" ? "cancelled" : "success" });
+    }
     // When the defer fails, Discord may have accepted it, so no other answer is attempted.
     if (failed && deferError === null) {
       await this.sendErrorMessage(incoming, { ...infos, ...failed }, meta);
@@ -194,7 +214,7 @@ export class CommandManager<Model extends ArcModel = ArcModel> {
     }
 
     const { exit, incidentId = randomUUID() } = outcome;
-    this.logger.logError(exit.status === "failure" ? exit.failure : exit.defect, { ...timedMeta, incidentId });
+    this.logger.logError(describeFailure(exit).error, { ...timedMeta, incidentId });
     return { exit, incidentId };
   }
 
@@ -230,41 +250,75 @@ export class CommandManager<Model extends ArcModel = ArcModel> {
   private async suggest(
     origin: BaseContext<Model>,
     incoming: IncomingAutocomplete<Model>,
-    [notFound, resolved]: Result<ResolvedCommand<Model>, ArcscordError>,
+    resolution: Result<ResolvedCommand<Model>, ArcscordError>,
     commandMeta: CommandMeta,
   ): Promise<void> {
-    const startedAt = Date.now();
     const optionName = incoming.focused.name;
+    const diagnostic = startDiagnostic(commandDiagnostics.autocomplete, () =>
+      ({ ...describeOrigin(origin, incoming, commandMeta.command), optionName }));
+    const startedAt = Date.now();
     const meta = { ...commandMeta, option: optionName };
-    if (notFound !== null) {
-      this.logger.logError(notFound, meta);
-      return;
-    }
 
-    const { command, options } = resolved;
-    const handler = getOwn(command.autocomplete, optionName);
-    if (!handler) {
-      this.logger.logError(new ArcscordError({
-        code: "AUTOCOMPLETE_HANDLER_NOT_FOUND",
-        message: `Command "${meta.command}" has no autocomplete handler for the option "${optionName}"`,
-        metadata: { commandName: meta.command, optionName },
-      }), meta);
-      return;
+    const exit = await runAutocomplete(origin, incoming, resolution, commandMeta.command);
+    if (exit.status === "success") {
+      this.logger.debug("autocomplete success", { ...meta, durationMs: Date.now() - startedAt });
+      diagnostic?.end({});
     }
-
-    try {
-      const exit = normalizeHandlerReturn(await handler(createAutocompleteContext(origin, command, incoming, options)));
-      if (exit.status === "success") {
-        this.logger.debug("autocomplete success", { ...meta, durationMs: Date.now() - startedAt });
-      }
-      else {
-        this.logger.logError(exit.status === "failure" ? exit.failure : exit.defect, meta);
-      }
-    }
-    catch (defect) {
-      this.logger.logError(defect, meta);
+    else {
+      const failure = describeFailure(exit);
+      this.logger.logError(failure.error, meta);
+      diagnostic?.fail(failure);
     }
   }
+}
+
+async function runAutocomplete<Model extends ArcModel>(
+  origin: BaseContext<Model>,
+  incoming: IncomingAutocomplete<Model>,
+  [notFound, resolved]: Result<ResolvedCommand<Model>, ArcscordError>,
+  commandName: string,
+): Promise<ExecutionExit<unknown>> {
+  if (notFound !== null) {
+    return { status: "failure", failure: notFound };
+  }
+
+  const { command, options } = resolved;
+  const optionName = incoming.focused.name;
+  const handler = getOwn(command.autocomplete, optionName);
+  if (!handler) {
+    return {
+      status: "failure",
+      failure: new ArcscordError({
+        code: "AUTOCOMPLETE_HANDLER_NOT_FOUND",
+        message: `Command "${commandName}" has no autocomplete handler for the option "${optionName}"`,
+        metadata: { commandName, optionName },
+      }),
+    };
+  }
+
+  try {
+    return normalizeHandlerReturn(await handler(createAutocompleteContext(origin, command, incoming, options)));
+  }
+  catch (defect) {
+    return { status: "defect", defect };
+  }
+}
+
+function describeOrigin(origin: BaseContext<any>, incoming: IncomingAutocomplete<any> | IncomingCommand<any>, commandName: string): {
+  commandName: string;
+  clientName: string;
+  shardId: number | undefined;
+  interactionId: string;
+  userId: string;
+  guildId: string | null;
+  channelId: string;
+} {
+  const { channelId, guildId, interactionId, userId } = incoming;
+  return { commandName, clientName: origin.client.name, shardId: origin.shard?.id, interactionId, userId, guildId, channelId };
+}
+
+function describeFailure(exit: FailedExit): { status: FailedExit["status"]; error: unknown } {
+  return { status: exit.status, error: exit.status === "failure" ? exit.failure : exit.defect };
 }
 
 /** Creates the context of a command, unless its options are invalid. */
