@@ -12,6 +12,7 @@ export const arcscordErrorCodes = {
   CommandFilterFailed: "COMMAND_FILTER_FAILED",
   CommandNotFound: "COMMAND_NOT_FOUND",
   CommandOptionParsingFailed: "COMMAND_OPTION_PARSING_FAILED",
+  CommandPublishFailed: "COMMAND_PUBLISH_FAILED",
   CommandValidationFailed: "COMMAND_VALIDATION_FAILED",
   IngressStartFailed: "INGRESS_START_FAILED",
   IngressStopFailed: "INGRESS_STOP_FAILED",
@@ -55,6 +56,14 @@ export type ArcscordErrorMetadata = {
       | "required"
       | "type-mismatch"
       | "unresolved-entity";
+  };
+  COMMAND_PUBLISH_FAILED: {
+    clientName: string;
+    /** Absent for a global publication. */
+    guildId?: string;
+    step: "publish" | "read-application" | "read-commands";
+    /** Commands already published one by one, with `upsert`. */
+    published: { type: string; name: string; id?: string }[];
   };
   COMMAND_VALIDATION_FAILED: {
     rule: string;

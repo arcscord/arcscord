@@ -1,7 +1,7 @@
 import type { NonNullish } from "@arcscord/error";
-import type { ArcModel } from "../model";
-import type { MaybePromise } from "../utils/util.type";
-import type { CommandRunResult } from "./command.type";
+import type { ArcModel } from "../../model";
+import type { MaybePromise } from "../../utils/util.type";
+import type { CommandRunResult } from "../definition/command.type";
 import type { CommandContextBase } from "./command_context.type";
 
 /** Continues the chain with a value. */

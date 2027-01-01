@@ -1,10 +1,10 @@
 import type { NonNullish, Result } from "@arcscord/error";
-import type { ArcModel } from "../model";
-import type { MaybePromise } from "../utils/util.type";
-import type { AutocompleteContext } from "./command_context.type";
+import type { ArcModel } from "../../model";
+import type { MaybePromise } from "../../utils/util.type";
+import type { AutocompleteContext } from "../context/command_context.type";
+import type { CommandMiddleware } from "../context/command_middleware";
+import type { OptionsList } from "../option/option.type";
 import type { BaseCommandDefinition, SlashCommandDefinition, SlashParentDefinition, SubCommandDefinition } from "./command_definition.type";
-import type { CommandMiddleware } from "./command_middleware";
-import type { OptionsList } from "./option.type";
 
 /** Normalized result of a command. */
 export type CommandRunResult<Failure extends NonNullish = NonNullish> = Result<string | true, Failure>;

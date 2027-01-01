@@ -11,4 +11,4 @@ export { CommandMiddleware, createCommand, createSubCommand } from "./command.fu
 export type { ApiCommand, ApiSubCommand } from "./command.func";
 export type { ApiEditReply, ApiModel, ApiNative, ApiReply } from "./model.type";
 export type { GatewayOptions, ShardingOptions } from "./transport.class";
-export { commandsToJSON } from "@arcscord/core";
+export { commandsToJSON, publishCommands } from "@arcscord/core";

@@ -1,14 +1,14 @@
 import type { Result } from "@arcscord/error";
-import type { Client } from "../client";
-import type { ArcscordErrorMetadata } from "../errors";
-import type { LoggerInterface } from "../logger";
-import type { ArcModel } from "../model";
-import type { AnyCommand } from "./command.type";
-import type { CommandSurface } from "./command_context.type";
+import type { Client } from "../../client";
+import type { ArcscordErrorMetadata } from "../../errors";
+import type { LoggerInterface } from "../../logger";
+import type { ArcModel } from "../../model";
+import type { CommandSurface } from "../context/command_context.type";
+import type { AnyCommand } from "../definition/command.type";
 import type { ClientFilter, CommandBatch, CommandScope } from "./command_scope.type";
 import { error, ok } from "@arcscord/error";
-import { ArcscordError } from "../errors";
-import { createValidationError, validateCommand } from "./command_validation";
+import { ArcscordError } from "../../errors";
+import { createValidationError, validateCommand } from "../definition/command_validation";
 
 type ValidationError = ArcscordError<"COMMAND_VALIDATION_FAILED">;
 
@@ -211,5 +211,10 @@ function keepSurfaces<Model extends ArcModel>(command: AnyCommand<Model>, kept: 
   const removed = surfaces.filter(surface => command[surface] && !kept.has(surface));
   return removed.length === 0
     ? command
-    : { ...command, ...Object.fromEntries(removed.map(surface => [surface, undefined])) } as AnyCommand<Model>;
+    : {
+        ...command,
+        // Its handlers belong to the options of the slash command.
+        ...(removed.includes("slash") && { autocomplete: undefined }),
+        ...Object.fromEntries(removed.map(surface => [surface, undefined])),
+      } as AnyCommand<Model>;
 }

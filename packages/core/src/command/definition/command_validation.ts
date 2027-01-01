@@ -1,12 +1,12 @@
 import type { LocalizationMap } from "discord-api-types/v10";
-import type { ArcModel } from "../model";
+import type { ArcModel } from "../../model";
+import type { Option, OptionsList } from "../option/option.type";
 import type { AnyCommand, AnySubCommand, MenuCommand, ParentCommand, RunnableCommand, SlashCommand } from "./command.type";
 import type { SlashParentDefinition } from "./command_definition.type";
-import type { Option, OptionsList } from "./option.type";
 import { Locale } from "discord-api-types/v10";
-import { ArcscordError } from "../errors";
+import { ArcscordError } from "../../errors";
+import { normalizeChoices } from "../option/option_parser";
 import { commandOptionTypes } from "./command.enum";
-import { normalizeChoices } from "./option_parser";
 
 const NAME_PATTERN = /^[-_'\p{L}\p{N}\p{sc=Deva}\p{sc=Thai}]{1,32}$/u;
 const MAX_OPTIONS = 25;

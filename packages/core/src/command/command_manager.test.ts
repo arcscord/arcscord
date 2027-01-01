@@ -1,6 +1,6 @@
 import type { IncomingAutocomplete, IncomingCommand, InteractionResponder, OptionReading } from "../interaction";
 import type { ArcModel } from "../model";
-import type { OptionsList } from "./option.type";
+import type { OptionsList } from "./option/option.type";
 import { error } from "@arcscord/error";
 import { MessageFlags } from "discord-api-types/v10";
 import { beforeEach, describe, expect, it, vi } from "vitest";

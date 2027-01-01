@@ -1,6 +1,6 @@
-import type { Client } from "../client";
-import type { ArcModel } from "../model";
-import type { AnyCommand } from "./command.type";
+import type { Client } from "../../client";
+import type { ArcModel } from "../../model";
+import type { AnyCommand } from "../definition/command.type";
 
 /** Decides whether a client has the commands of a batch. It must be synchronous. */
 export type ClientFilter<Model extends ArcModel = ArcModel> = (client: Client<Model>) => boolean;

@@ -1,11 +1,11 @@
 import type { NonNullish, Result } from "@arcscord/error";
 import type { Locale, MessageFlags } from "discord-api-types/v10";
-import type { BaseContext } from "../context";
-import type { ArcscordError } from "../errors";
-import type { ArcModel } from "../model";
-import type { RunnableCommand } from "./command.type";
+import type { BaseContext } from "../../context";
+import type { ArcscordError } from "../../errors";
+import type { ArcModel } from "../../model";
+import type { RunnableCommand } from "../definition/command.type";
+import type { Choices, OptionsList, OptionValues } from "../option/option.type";
 import type { CommandMiddleware, NextCommandMiddleware } from "./command_middleware";
-import type { Choices, OptionsList, OptionValues } from "./option.type";
 
 /** Outcome of an operation on the interaction. */
 export type ReplyResult<Value = true> = Result<Value, ArcscordError<"INTERACTION_OPERATION_FAILED">>;

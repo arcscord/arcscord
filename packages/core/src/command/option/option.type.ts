@@ -1,6 +1,6 @@
 import type { LocalizationMap } from "discord-api-types/v10";
-import type { ArcModel } from "../model";
-import type { commandOptionTypes, guildChannelTypes } from "./command.enum";
+import type { ArcModel } from "../../model";
+import type { commandOptionTypes, guildChannelTypes } from "../definition/command.enum";
 
 export type CommandOptionType = keyof typeof commandOptionTypes;
 

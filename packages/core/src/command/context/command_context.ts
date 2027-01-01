@@ -1,7 +1,8 @@
-import type { BaseContext } from "../context";
-import type { IncomingAutocomplete, IncomingCommand } from "../interaction";
-import type { ArcModel } from "../model";
-import type { RunnableCommand } from "./command.type";
+import type { BaseContext } from "../../context";
+import type { IncomingAutocomplete, IncomingCommand } from "../../interaction";
+import type { ArcModel } from "../../model";
+import type { RunnableCommand } from "../definition/command.type";
+import type { Choices, CommandOptionType, OptionsList } from "../option/option.type";
 import type {
   AutocompleteContext,
   CommandInteractionFields,
@@ -12,10 +13,9 @@ import type {
   SlashCommandContext,
   UserCommandContext,
 } from "./command_context.type";
-import type { Choices, CommandOptionType, OptionsList } from "./option.type";
 import { error, ok } from "@arcscord/error";
-import { runOperation } from "../interaction/interaction_operation";
-import { normalizeChoices } from "./option_parser";
+import { runOperation } from "../../interaction/interaction_operation";
+import { normalizeChoices } from "../option/option_parser";
 
 const MAX_CHOICES = 25;
 

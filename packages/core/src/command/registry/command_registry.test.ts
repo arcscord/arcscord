@@ -1,8 +1,9 @@
-import type { ArcModel } from "../model";
+import type { ArcModel } from "../../model";
 import type { CommandScope } from "./command_scope.type";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ArcLogger, Client, createCommandFactory } from "..";
-import { createFakeTransport } from "../testing";
+import { ArcLogger, Client, createCommandFactory } from "../..";
+import { createFakeTransport } from "../../testing";
+import { validateCommand } from "../definition/command_validation";
 import { CommandRegistry } from "./command_registry.class";
 
 const createCommand = createCommandFactory<ArcModel>("test");
@@ -162,6 +163,18 @@ describe("list", () => {
     expect(list(custom)).toEqual(["custom"]);
     expect(list(custom, "1")).toEqual(["guild"]);
     expect(list(custom, "2")).toEqual([]);
+  });
+
+  it("leaves out the autocomplete of a slash command which is replaced", () => {
+    registry.load([ping("shared", {
+      user: { name: "Ping" },
+      options: { query: { type: "string", description: "Query", autocomplete: true } },
+      autocomplete: { query: () => {} },
+    })]);
+    load("custom", { clients: isCustom });
+    for (const command of registry.list(custom)) {
+      expect(validateCommand(command, "test")).toBeUndefined();
+    }
   });
 
   it("only keeps the surfaces which another command does not replace", () => {

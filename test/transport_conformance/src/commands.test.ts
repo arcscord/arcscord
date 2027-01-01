@@ -1,5 +1,6 @@
 import type { AnyCommand, App, Client } from "@arcscord/core";
 import { Buffer } from "node:buffer";
+import { inspect } from "node:util";
 import * as api from "@arcscord/adapter-api";
 import * as discordjs from "@arcscord/adapter-discordjs";
 import { ArcscordError } from "@arcscord/core";
@@ -123,6 +124,42 @@ describe.each(adapters)("$modelId commands", ({ adapter, createClient, file, oth
   }
 
   const reportAsReply = { method: "POST", path: CALLBACK, body: { type: 4, data: { flags: MessageFlags.Ephemeral } } };
+
+  describe("publication", () => {
+    it("publishes without starting the client", async () => {
+      const saved = [{ id: "1", type: 1, name: "ping", description: "Ping" }, { id: "2", type: 1, name: "old", description: "Old" }];
+      discord.respond = ({ method, path }) => {
+        if (path === "/applications/@me") {
+          return Response.json({ id: "111" });
+        }
+        return path === "/applications/111/commands" ? Response.json(method === "GET" ? saved : [saved[0]]) : undefined;
+      };
+
+      const [err, report] = await adapter.publishCommands(createClient("token-a"), { commands: [ping({ run: () => {} })] });
+      expect(err).toBeNull();
+      expect(report).toEqual({
+        created: [],
+        updated: [],
+        unchanged: [{ type: "slash", name: "ping", id: "1" }],
+        deleted: [{ type: "slash", name: "old", id: "2" }],
+      });
+      expect(discord.requests).toMatchObject([
+        { method: "GET", path: "/applications/@me", authorization: "Bot token-a" },
+        { method: "GET", path: "/applications/111/commands", authorization: "Bot token-a" },
+        { method: "PUT", path: "/applications/111/commands", body: [{ name: "ping" }] },
+      ]);
+      expect(discord.connections).toBe(0);
+    });
+
+    it("explains a refusal of Discord, without the token", async () => {
+      discord.respond = () => Response.json({ code: 50001, message: "Missing Access" }, { status: 403 });
+      const [err] = await adapter.publishCommands(createClient("token-a"), { commands: [ping({ run: () => {} })], guildId: "9" });
+      expect(err).toMatchObject({ code: "COMMAND_PUBLISH_FAILED", metadata: { step: "read-application", guildId: "9" } });
+      expect(err.message).toContain("Missing Access");
+      // The name of the client is its token here, so only the cause is checked.
+      expect(inspect(err.cause, { depth: 10 })).not.toContain("token-a");
+    });
+  });
 
   describe("scope", () => {
     it("runs the command of the server where it is published, not where it is used", async () => {

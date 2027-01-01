@@ -5,20 +5,20 @@ import type { ExecutionExit } from "../execution/execution_exit";
 import type { IncomingAutocomplete, IncomingCommand, InteractionAdapter } from "../interaction";
 import type { LoggerInterface } from "../logger";
 import type { ArcModel } from "../model";
-import type { AnyCommand, RunnableCommand } from "./command.type";
-import type { AnyCommandContext } from "./command_context";
-import type { CommandBatch, CommandScope } from "./command_scope.type";
-import type { OptionsList } from "./option.type";
+import type { AnyCommandContext } from "./context/command_context";
+import type { AnyCommand, RunnableCommand } from "./definition/command.type";
+import type { OptionsList } from "./option/option.type";
+import type { CommandBatch, CommandScope } from "./registry/command_scope.type";
 import { randomUUID } from "node:crypto";
 import { error, ok } from "@arcscord/error";
 import { MessageFlags } from "discord-api-types/v10";
 import { ArcscordError } from "../errors";
 import { normalizeHandlerReturn } from "../execution/execution_exit";
 import { runOperation } from "../interaction/interaction_operation";
-import { createAutocompleteContext, createCommandContext } from "./command_context";
-import { CommandRegistry } from "./command_registry.class";
-import { isParentCommand } from "./command_validation";
-import { parseOptions } from "./option_parser";
+import { createAutocompleteContext, createCommandContext } from "./context/command_context";
+import { isParentCommand } from "./definition/command_validation";
+import { parseOptions } from "./option/option_parser";
+import { CommandRegistry } from "./registry/command_registry.class";
 
 /** `cancelled` when a middleware stopped the command normally. */
 type CommandOutcome = ExecutionExit<unknown> | { status: "cancelled" };

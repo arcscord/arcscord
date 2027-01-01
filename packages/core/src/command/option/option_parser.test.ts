@@ -1,4 +1,4 @@
-import type { OptionReading } from "../interaction";
+import type { OptionReading } from "../../interaction";
 import type { Option } from "./option.type";
 import { describe, expect, it } from "vitest";
 import { parseOptions } from "./option_parser";

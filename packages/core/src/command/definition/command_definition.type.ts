@@ -1,6 +1,6 @@
 import type { LocalizationMap, PermissionFlagsBits } from "discord-api-types/v10";
+import type { OptionsList } from "../option/option.type";
 import type { commandContexts, commandIntegrationTypes } from "./command.enum";
-import type { OptionsList } from "./option.type";
 
 /** Installation which makes a command available. */
 export type CommandIntegrationType = keyof typeof commandIntegrationTypes;

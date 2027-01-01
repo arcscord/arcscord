@@ -1,6 +1,26 @@
-export { commandOptionTypes } from "./command.enum";
-export { createCommandFactory, createSubCommandFactory } from "./command.func";
-export type { CreateCommand, CreateSubCommand } from "./command.func";
+export type {
+  AutocompleteContext,
+  CommandContextBase,
+  CommandContextFields,
+  CommandInteractionFields,
+  CommandSurface,
+  DeferReplyOptions,
+  MessageCommandContext,
+  MiddlewareValues,
+  ReplyResult,
+  SlashCommandContext,
+  UserCommandContext,
+} from "./context/command_context.type";
+export { CommandMiddleware } from "./context/command_middleware";
+export type {
+  CancelCommandMiddleware,
+  CommandMiddlewareRun,
+  FailedCommandMiddleware,
+  NextCommandMiddleware,
+} from "./context/command_middleware";
+export { commandOptionTypes } from "./definition/command.enum";
+export { createCommandFactory, createSubCommandFactory } from "./definition/command.func";
+export type { CreateCommand, CreateSubCommand } from "./definition/command.func";
 export type {
   AnyCommand,
   AnySubCommand,
@@ -15,20 +35,7 @@ export type {
   SlashCommand,
   SubCommand,
   SubCommandGroups,
-} from "./command.type";
-export type {
-  AutocompleteContext,
-  CommandContextBase,
-  CommandContextFields,
-  CommandInteractionFields,
-  CommandSurface,
-  DeferReplyOptions,
-  MessageCommandContext,
-  MiddlewareValues,
-  ReplyResult,
-  SlashCommandContext,
-  UserCommandContext,
-} from "./command_context.type";
+} from "./definition/command.type";
 export type {
   BaseCommandDefinition,
   CommandContextName,
@@ -37,16 +44,7 @@ export type {
   SlashCommandDefinition,
   SlashParentDefinition,
   SubCommandDefinition,
-} from "./command_definition.type";
-export { CommandMiddleware } from "./command_middleware";
-export type {
-  CancelCommandMiddleware,
-  CommandMiddlewareRun,
-  FailedCommandMiddleware,
-  NextCommandMiddleware,
-} from "./command_middleware";
-export type { ClientFilter, CommandBatch, CommandScope } from "./command_scope.type";
-export { commandsToJSON } from "./command_transformer";
+} from "./definition/command_definition.type";
 export type {
   Choices,
   CommandOptionType,
@@ -56,4 +54,8 @@ export type {
   OptionsList,
   OptionValue,
   OptionValues,
-} from "./option.type";
+} from "./option/option.type";
+export { publishCommands } from "./publication/command_publisher";
+export type { PublishCommandsOptions, PublishedCommand, PublishReport } from "./publication/command_publisher";
+export { commandsToJSON } from "./publication/command_transformer";
+export type { ClientFilter, CommandBatch, CommandScope } from "./registry/command_scope.type";

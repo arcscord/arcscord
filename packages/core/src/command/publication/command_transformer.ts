@@ -5,31 +5,22 @@ import type {
   RESTPostAPIApplicationCommandsJSONBody,
   RESTPostAPIContextMenuApplicationCommandsJSONBody,
 } from "discord-api-types/v10";
-import type { AnyCommand, AnySubCommand, ParentCommand } from "./command.type";
-import type { BaseCommandDefinition, PermissionName, SlashParentDefinition } from "./command_definition.type";
-import type { Choices, Option, OptionsList } from "./option.type";
+import type { AnyCommand, AnySubCommand, ParentCommand } from "../definition/command.type";
+import type { BaseCommandDefinition, PermissionName, SlashParentDefinition } from "../definition/command_definition.type";
+import type { Choices, Option, OptionsList } from "../option/option.type";
 import { ApplicationCommandOptionType, ApplicationCommandType, PermissionFlagsBits } from "discord-api-types/v10";
 import {
   commandContexts,
   commandIntegrationTypes,
   commandOptionTypes,
   guildChannelTypes,
-} from "./command.enum";
-import { isParentCommand } from "./command_validation";
-import { normalizeChoices } from "./option_parser";
+} from "../definition/command.enum";
+import { isParentCommand } from "../definition/command_validation";
+import { normalizeChoices } from "../option/option_parser";
 
 /**
- * Converts commands to the format of the Discord API, to publish them. A
- * command gives one entry for each of its surfaces.
- *
- * @example
- * ```ts
- * await client.rest.request({
- *   method: "PUT",
- *   path: `/applications/${client.applicationId}/commands`,
- *   body: commandsToJSON([ping]),
- * });
- * ```
+ * Converts commands to the format of the Discord API. A command gives one entry
+ * for each of its surfaces. Use `publishCommands()` to publish them.
  */
 export function commandsToJSON(commands: readonly AnyCommand<any>[]): RESTPostAPIApplicationCommandsJSONBody[] {
   return commands.flatMap((command) => {

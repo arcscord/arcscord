@@ -1,10 +1,10 @@
 import type { Result } from "@arcscord/error";
-import type { ArcscordErrorMetadata } from "../errors";
-import type { IncomingSlashCommand } from "../interaction";
+import type { ArcscordErrorMetadata } from "../../errors";
+import type { IncomingSlashCommand } from "../../interaction";
 import type { Choices, NamedChoice, Option, OptionsList } from "./option.type";
 import { error, ok } from "@arcscord/error";
-import { ArcscordError } from "../errors";
-import { guildChannelTypes } from "./command.enum";
+import { ArcscordError } from "../../errors";
+import { guildChannelTypes } from "../definition/command.enum";
 
 type OptionFailure = ArcscordErrorMetadata["COMMAND_OPTION_PARSING_FAILED"]["reason"];
 

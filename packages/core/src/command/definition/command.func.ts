@@ -1,4 +1,7 @@
-import type { ArcModel } from "../model";
+import type { ArcModel } from "../../model";
+import type { MessageCommandContext, SlashCommandContext, UserCommandContext } from "../context/command_context.type";
+import type { CommandMiddleware } from "../context/command_middleware";
+import type { OptionsList } from "../option/option.type";
 import type {
   AnyCommand,
   AnySubCommand,
@@ -10,15 +13,12 @@ import type {
   SubCommand,
   SubCommandGroups,
 } from "./command.type";
-import type { MessageCommandContext, SlashCommandContext, UserCommandContext } from "./command_context.type";
 import type {
   BaseCommandDefinition,
   SlashCommandDefinition,
   SlashParentDefinition,
   SubCommandDefinition,
 } from "./command_definition.type";
-import type { CommandMiddleware } from "./command_middleware";
-import type { OptionsList } from "./option.type";
 
 type NoOptions = Record<never, never>;
 type Menu = BaseCommandDefinition | undefined;

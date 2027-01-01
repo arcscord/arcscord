@@ -1,7 +1,7 @@
-import type { ArcModel } from "../model";
+import type { ArcModel } from "../../model";
 import { describe, expect, it } from "vitest";
+import { commandsToJSON } from "../publication/command_transformer";
 import { createCommandFactory, createSubCommandFactory } from "./command.func";
-import { commandsToJSON } from "./command_transformer";
 
 const createCommand = createCommandFactory<ArcModel>("test");
 const createSubCommand = createSubCommandFactory<ArcModel>("test");
