@@ -74,6 +74,8 @@ export class App<Model extends ArcModel = ArcModel> {
       adapter: options.interactions,
       logger: this.logger,
       modelId: this.modelId,
+      executionHandlers: options.executionHandlers,
+      errorMessage: options.errorMessage,
     });
     // Before the clients, which would stay attached to this App.
     if (options.commands?.length) {

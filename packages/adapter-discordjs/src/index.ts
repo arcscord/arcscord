@@ -9,6 +9,6 @@ export type {
   ShardingOptions,
 } from "./client.func";
 export { CommandMiddleware, createCommand, createSubCommand } from "./command.func";
-export type { DiscordJsCommand, DiscordJsSubCommand } from "./command.func";
+export type { CommandErrorMessage, CommandExecutionHandler, DiscordJsCommand, DiscordJsSubCommand } from "./command.func";
 export type { DiscordJsModel, DiscordJsReply } from "./model.type";
 export { commandsToJSON, publishCommands } from "@arcscord/core";

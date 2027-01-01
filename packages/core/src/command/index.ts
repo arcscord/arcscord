@@ -46,6 +46,14 @@ export type {
   SubCommandDefinition,
 } from "./definition/command_definition.type";
 export type {
+  CommandErrorInfos,
+  CommandErrorMessage,
+  CommandExecution,
+  CommandExecutionHandler,
+  CommandExecutionInfos,
+  CommandOutcome,
+} from "./execution/command_execution.type";
+export type {
   Choices,
   CommandOptionType,
   GuildChannelType,

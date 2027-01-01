@@ -3,6 +3,7 @@ export * from "./client";
 export * from "./command";
 export * from "./context";
 export * from "./errors";
+export * from "./execution";
 export * from "./interaction";
 export * from "./logger";
 export * from "./model";

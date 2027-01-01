@@ -1,6 +1,6 @@
 import * as api from "@arcscord/adapter-api";
 import * as discordjs from "@arcscord/adapter-discordjs";
-import { it } from "vitest";
+import { expectTypeOf, it } from "vitest";
 
 it("requires the total number of shards along with shard IDs", () => {
   api.createClient({ token: "t", intents: 0, shardCount: 4, shardIds: [0, 1] });
@@ -34,4 +34,29 @@ it("refuses commands from another model", () => {
   api.createApp({ commands: [nativeCommand] });
   // @ts-expect-error an API command cannot run in a Discord.js App.
   app.loadCommands([apiCommand]);
+});
+
+it("types execution handlers and error messages for each model", () => {
+  const apiHandler: api.CommandExecutionHandler = async (execution, next) => {
+    expectTypeOf(execution.user.global_name).toEqualTypeOf<string | null>();
+    if (execution.context?.type === "user") {
+      expectTypeOf(execution.context.targetUser.id).toBeString();
+    }
+    const outcome = await next();
+    return outcome.kind === "completed" && outcome.exit.status === "defect" ? execution.cancel() : outcome;
+  };
+  const nativeMessage: discordjs.CommandErrorMessage = ({ exit, incidentId, user }) => {
+    expectTypeOf(exit.status).toEqualTypeOf<"defect" | "failure">();
+    return { content: `${user.displayName} ${incidentId}`, flags: "Ephemeral" };
+  };
+
+  api.createApp({ executionHandlers: [apiHandler], errorMessage: false });
+  api.createApp({ executionHandlers: [(_execution, next) => next()], errorMessage: ({ locale }) => locale });
+  discordjs.createApp({ errorMessage: nativeMessage });
+  // @ts-expect-error an API handler cannot run in a Discord.js App.
+  discordjs.createApp({ executionHandlers: [apiHandler] });
+  // @ts-expect-error Discord.js flags are not accepted by the API.
+  api.createApp({ errorMessage: nativeMessage });
+  // @ts-expect-error a handler must return an outcome.
+  api.createApp({ executionHandlers: [async (_execution, next) => void await next()] });
 });

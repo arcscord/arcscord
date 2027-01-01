@@ -1,5 +1,5 @@
 import type { Client } from "../client";
-import type { AnyCommand } from "../command";
+import type { AnyCommand, CommandErrorMessage, CommandExecutionHandler } from "../command";
 import type { ArcscordError } from "../errors";
 import type { InteractionAdapter } from "../interaction";
 import type { LogFunc, LoggerConstructor, LoggerOptions } from "../logger";
@@ -20,6 +20,13 @@ export type AppOptions<Model extends ArcModel = ArcModel> = {
   clients?: readonly Client<Model>[];
   /** Commands run for every client. More can be added with `app.loadCommands()`. */
   commands?: readonly AnyCommand<Model>[];
+  /**
+   * Handlers run around every command, the first one being the outermost.
+   * Failures are still logged and answered by the App, from the final outcome.
+   */
+  executionHandlers?: readonly CommandExecutionHandler<Model>[];
+  /** Replaces the message sent when a command fails, or disables it with `false`. */
+  errorMessage?: CommandErrorMessage<Model> | false;
   /** Reads and answers interactions. Required to run commands. */
   interactions?: InteractionAdapter<Model>;
   /**

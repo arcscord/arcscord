@@ -108,8 +108,9 @@ describe.each(adapters)("$modelId commands", ({ adapter, createClient, file, oth
     }();
   }
 
-  async function start(commands: AnyCommand<any>[], tokens = ["token-a"]): Promise<App<any>> {
+  async function start(commands: AnyCommand<any>[], tokens = ["token-a"], options: object = {}): Promise<App<any>> {
     const app: App<any> = adapter.createApp({
+      ...options,
       clients: tokens.map(token => createClient(token)),
       commands,
       logger: { level: "trace", loggerFunc: (...args: unknown[]) => void logs.push(args.join(" ")) },
@@ -781,6 +782,37 @@ describe.each(adapters)("$modelId commands", ({ adapter, createClient, file, oth
         });
         await expectReport({ method: "POST", path: WEBHOOK, body: { flags: MessageFlags.Ephemeral } });
       });
+    });
+
+    it.each<[string, object, object[]]>([
+      ["a reply", {}, [{ path: CALLBACK, body: { type: 4, data: { content: "fr", flags: MessageFlags.Ephemeral } } }]],
+      ["a deferred reply", { defer: true }, [
+        { path: CALLBACK, body: { type: 5 } },
+        { method: "PATCH", path: `${WEBHOOK}/messages/@original`, body: { content: "fr" } },
+      ]],
+    ])("sends a custom message with a file as %s", async (_name, definition, requests) => {
+      const errorMessage = ({ locale }: any): object => ({ content: locale, files: [file], flags: MessageFlags.Ephemeral });
+      await start([ping({ ...definition, run: (ctx: any) => ctx.error(createFailure()) })], undefined, { errorMessage });
+      discord.sendInteraction("111");
+      await vi.waitFor(() => expect(discord.requests).toHaveLength(requests.length));
+      expect(discord.requests).toMatchObject(requests);
+      expect(discord.requests.at(-1)!.files).toEqual([{ name: "a.txt", content: "content" }]);
+    });
+
+    it("runs the execution handlers around known and unknown commands", async () => {
+      const outcomes: unknown[] = [];
+      const handler = async (execution: any, next: () => Promise<any>): Promise<unknown> => {
+        const outcome = await next();
+        outcomes.push([execution.commandName, execution.client.name, outcome.exit.status]);
+        return outcome;
+      };
+      await start([ping({ run: () => {} })], undefined, { executionHandlers: [handler], errorMessage: false });
+      discord.sendInteraction("111", { id: "1" });
+      await vi.waitFor(() => expect(outcomes).toHaveLength(1));
+      discord.sendInteraction("111", { id: "2", data: { name: "missing" } });
+      await vi.waitFor(() => expect(logs.join("\n")).toContain("COMMAND_NOT_FOUND"));
+      expect(outcomes).toEqual([["ping", "token-a", "success"], ["missing", "token-a", "failure"]]);
+      expect(discord.requests).toHaveLength(0);
     });
 
     it("reports an unknown command", async () => {

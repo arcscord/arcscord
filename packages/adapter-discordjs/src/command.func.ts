@@ -1,4 +1,11 @@
-import type { AnyCommand, AnySubCommand, CreateCommand, CreateSubCommand } from "@arcscord/core";
+import type {
+  AnyCommand,
+  AnySubCommand,
+  CommandErrorMessage as CoreCommandErrorMessage,
+  CommandExecutionHandler as CoreCommandExecutionHandler,
+  CreateCommand,
+  CreateSubCommand,
+} from "@arcscord/core";
 import type { DiscordJsModel } from "./model.type";
 import { CommandMiddleware as CoreCommandMiddleware, createCommandFactory, createSubCommandFactory } from "@arcscord/core";
 
@@ -36,6 +43,12 @@ export const createCommand: CreateCommand<DiscordJsModel> = createCommandFactory
  * ```
  */
 export const createSubCommand: CreateSubCommand<DiscordJsModel> = createSubCommandFactory<DiscordJsModel>("discordjs");
+
+/** Runs around every command of an App. See `executionHandlers`. */
+export type CommandExecutionHandler = CoreCommandExecutionHandler<DiscordJsModel>;
+
+/** Creates the message sent when a command fails. See `errorMessage`. */
+export type CommandErrorMessage = CoreCommandErrorMessage<DiscordJsModel>;
 
 /** Base class of command middlewares. */
 export abstract class CommandMiddleware extends CoreCommandMiddleware<DiscordJsModel> {}

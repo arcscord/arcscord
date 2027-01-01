@@ -7,26 +7,30 @@ import type { LoggerInterface } from "../logger";
 import type { ArcModel } from "../model";
 import type { AnyCommandContext } from "./context/command_context";
 import type { AnyCommand, RunnableCommand } from "./definition/command.type";
+import type { CommandErrorInfos, CommandErrorMessage, CommandExecutionHandler, CommandExecutionInfos, CommandOutcome } from "./execution/command_execution.type";
 import type { OptionsList } from "./option/option.type";
 import type { CommandBatch, CommandScope } from "./registry/command_scope.type";
 import { randomUUID } from "node:crypto";
 import { error, ok } from "@arcscord/error";
 import { MessageFlags } from "discord-api-types/v10";
 import { ArcscordError } from "../errors";
+import { createExecutionControls, runExecutionChain } from "../execution/execution_chain";
 import { normalizeHandlerReturn } from "../execution/execution_exit";
-import { runOperation } from "../interaction/interaction_operation";
 import { createAutocompleteContext, createCommandContext } from "./context/command_context";
 import { isParentCommand } from "./definition/command_validation";
+import { createDefaultErrorMessage, sendErrorMessage } from "./execution/error_message";
 import { parseOptions } from "./option/option_parser";
 import { CommandRegistry } from "./registry/command_registry.class";
 
 /** `cancelled` when a middleware stopped the command normally. */
-type CommandOutcome = ExecutionExit<unknown> | { status: "cancelled" };
+type CommandExit = ExecutionExit<string | true> | { status: "cancelled" };
 
 type CommandManagerOptions<Model extends ArcModel> = {
   adapter: InteractionAdapter<Model>;
   logger: LoggerInterface;
   modelId: Model["id"];
+  executionHandlers?: readonly CommandExecutionHandler<Model>[];
+  errorMessage?: CommandErrorMessage<Model> | false;
 };
 
 /** Added to every log of an interaction. */
@@ -43,11 +47,15 @@ export class CommandManager<Model extends ArcModel = ArcModel> {
   private readonly adapter: InteractionAdapter<Model>;
   private readonly logger: LoggerInterface;
   private readonly registry: CommandRegistry<Model>;
+  private readonly executionHandlers: readonly CommandExecutionHandler<Model>[];
+  private readonly errorMessage: CommandErrorMessage<Model> | false | undefined;
 
   constructor(options: CommandManagerOptions<Model>) {
     this.adapter = options.adapter;
     this.logger = options.logger;
     this.registry = new CommandRegistry(options.modelId, options.logger);
+    this.executionHandlers = options.executionHandlers ?? [];
+    this.errorMessage = options.errorMessage;
   }
 
   /** Adds every command, or none of them when one is invalid. */
@@ -133,41 +141,88 @@ export class CommandManager<Model extends ArcModel = ArcModel> {
   private async execute(
     origin: BaseContext<Model>,
     incoming: IncomingCommand<Model>,
-    [notFound, resolved]: Result<ResolvedCommand<Model>, ArcscordError>,
+    resolution: Result<ResolvedCommand<Model>, ArcscordError>,
     meta: CommandMeta,
   ): Promise<void> {
-    const startedAt = Date.now();
-    if (notFound !== null) {
-      return this.reportFailure(incoming, meta, notFound);
+    const controls = createExecutionControls<string | true>(Date.now());
+    const [notFound, resolved] = resolution;
+    const command = resolved?.command;
+    const [invalid, context] = notFound !== null ? error(notFound) : createContext(origin, incoming, resolved, meta.command);
+
+    // Before the handlers, which could be too slow for Discord.
+    let deferError: ArcscordError | null = null;
+    if (command?.defer && context) {
+      [deferError] = await context.deferReply(command.defer === "ephemeral" ? { flags: MessageFlags.Ephemeral } : {});
     }
 
-    const { command } = resolved;
-    const [optionsError, options] = incoming.type === "slash"
-      ? parseOptions(meta.command, incoming, resolved.options)
-      : ok({});
-    if (optionsError !== null) {
-      return this.reportFailure(incoming, meta, optionsError);
+    const infos: CommandExecutionInfos<Model> = {
+      ...origin,
+      commandName: meta.command,
+      type: incoming.type,
+      interactionId: incoming.interactionId,
+      interaction: incoming.interaction,
+      user: incoming.user,
+      userId: incoming.userId,
+      guildId: incoming.guildId,
+      channelId: incoming.channelId,
+      locale: incoming.locale,
+      command,
+      context: context ?? undefined,
+    };
+    const outcome = await runExecutionChain(this.executionHandlers, { ...infos, ...controls }, async () => {
+      const failure = invalid ?? deferError;
+      if (failure !== null) {
+        return controls.complete({ status: "failure", failure });
+      }
+      const exit = await runCommand(command!, context!);
+      return exit.status === "cancelled" ? controls.cancel() : controls.complete(exit);
+    }, hidden => void this.logOutcome(hidden, meta));
+
+    const failed = this.logOutcome(outcome, meta);
+    // When the defer fails, Discord may have accepted it, so no other answer is attempted.
+    if (failed && deferError === null) {
+      await this.sendErrorMessage(incoming, { ...infos, ...failed }, meta);
+    }
+  }
+
+  /** Returns what the error message needs when the outcome is a failure. */
+  private logOutcome(outcome: CommandOutcome, meta: CommandMeta): Pick<CommandErrorInfos<Model>, "exit" | "incidentId"> | undefined {
+    const timedMeta = { ...meta, durationMs: outcome.durationMs };
+    if (outcome.kind === "cancelled" || outcome.exit.status === "success") {
+      this.logger.debug(`command ${outcome.kind === "cancelled" ? "cancelled" : "success"}`, timedMeta);
+      return undefined;
     }
 
-    const context = createCommandContext(origin, command, incoming, options);
-    if (command.defer) {
-      const [deferError] = await context.deferReply(command.defer === "ephemeral" ? { flags: MessageFlags.Ephemeral } : {});
-      if (deferError !== null) {
-        // Discord may have accepted it, so no other answer is attempted.
-        this.logger.logError(deferError, meta);
+    const { exit, incidentId = randomUUID() } = outcome;
+    this.logger.logError(exit.status === "failure" ? exit.failure : exit.defect, { ...timedMeta, incidentId });
+    return { exit, incidentId };
+  }
+
+  /** Tells the user that the command failed, with an ID to find it in the logs. */
+  private async sendErrorMessage(incoming: IncomingCommand<Model>, infos: CommandErrorInfos<Model>, meta: CommandMeta): Promise<void> {
+    if (this.errorMessage === false) {
+      return;
+    }
+
+    const { incidentId } = infos;
+    let message: object | string = createDefaultErrorMessage(incidentId);
+    try {
+      const custom: unknown = this.errorMessage ? await this.errorMessage(infos) : message;
+      if (custom === false) {
         return;
       }
+      if (typeof custom !== "string" && (typeof custom !== "object" || custom === null)) {
+        throw new TypeError("errorMessage must return a message, or false to send nothing");
+      }
+      message = custom;
+    }
+    catch (failure) {
+      this.logger.logError(failure, { ...meta, incidentId });
     }
 
-    const outcome = await runCommand(command, context);
-    const timedMeta = { ...meta, durationMs: Date.now() - startedAt };
-    switch (outcome.status) {
-      case "failure":
-        return this.reportFailure(incoming, timedMeta, outcome.failure);
-      case "defect":
-        return this.reportFailure(incoming, timedMeta, outcome.defect);
-      default:
-        this.logger.debug(`command ${outcome.status}`, timedMeta);
+    const [failure] = await sendErrorMessage(incoming.responder, message);
+    if (failure !== null) {
+      this.logger.logError(failure, { ...meta, incidentId });
     }
   }
 
@@ -210,29 +265,17 @@ export class CommandManager<Model extends ArcModel = ArcModel> {
       this.logger.logError(defect, meta);
     }
   }
+}
 
-  /** Logs a failure and tells the user, with an ID to find it in the logs. */
-  private async reportFailure(incoming: IncomingCommand<Model>, meta: Record<string, unknown>, failure: unknown): Promise<void> {
-    const incidentId = randomUUID();
-    this.logger.logError(failure, { ...meta, incidentId });
-
-    const { responder } = incoming;
-    const content = `An internal error occurred. Error ID: ${incidentId}. Please contact the bot owner if the error recurs.`;
-    const [replyError] = await sendFailure();
-    if (replyError !== null) {
-      this.logger.logError(replyError, { ...meta, incidentId });
-    }
-
-    function sendFailure(): Promise<Result<unknown, ArcscordError>> {
-      const message = { content, flags: MessageFlags.Ephemeral };
-      if (responder.replied) {
-        return runOperation<unknown>("followUp", () => responder.followUp(message));
-      }
-      return responder.deferred
-        ? runOperation<unknown>("editReply", () => responder.editReply({ content }))
-        : runOperation<unknown>("reply", () => responder.reply(message));
-    }
-  }
+/** Creates the context of a command, unless its options are invalid. */
+function createContext<Model extends ArcModel>(
+  origin: BaseContext<Model>,
+  incoming: IncomingCommand<Model>,
+  { command, options }: ResolvedCommand<Model>,
+  commandName: string,
+): Result<AnyCommandContext<Model>, ArcscordError> {
+  const [invalid, values] = incoming.type === "slash" ? parseOptions(commandName, incoming, options) : ok({});
+  return invalid !== null ? error(invalid) : ok(createCommandContext(origin, command, incoming, values));
 }
 
 function getPath(incoming: IncomingAutocomplete<any> | IncomingCommand<any>): { subCommandGroup?: string; subCommand?: string } {
@@ -253,7 +296,7 @@ function getOwn<Value>(record: { readonly [name: string]: Value } | undefined, n
 async function runCommand<Model extends ArcModel>(
   command: RunnableCommand<Model>,
   context: AnyCommandContext<Model>,
-): Promise<CommandOutcome> {
+): Promise<CommandExit> {
   try {
     const additional: Record<string, unknown> = {};
     for (const middleware of command.use ?? []) {

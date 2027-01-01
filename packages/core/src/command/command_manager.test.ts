@@ -1,5 +1,6 @@
 import type { IncomingAutocomplete, IncomingCommand, InteractionResponder, OptionReading } from "../interaction";
 import type { ArcModel } from "../model";
+import type { CommandErrorMessage, CommandExecutionHandler } from "./execution/command_execution.type";
 import type { OptionsList } from "./option/option.type";
 import { error } from "@arcscord/error";
 import { MessageFlags } from "discord-api-types/v10";
@@ -124,16 +125,21 @@ function load(...commands: Parameters<typeof manager.load>[0]): void {
   expect(manager.load(commands)[0]).toBeNull();
 }
 
+function configure(options: Pick<ConstructorParameters<typeof CommandManager<TestModel>>[0], "errorMessage" | "executionHandlers"> = {}): void {
+  manager = new CommandManager<TestModel>({
+    adapter: { readInteraction },
+    modelId: "test",
+    logger: new ArcLogger("test", line => logs.push(String(line)), { level: "trace", format: "json" }),
+    ...options,
+  });
+}
+
 beforeEach(() => {
   calls = [];
   sent = [];
   logs = [];
   failing = {};
-  manager = new CommandManager<TestModel>({
-    adapter: { readInteraction },
-    modelId: "test",
-    logger: new ArcLogger("test", line => logs.push(String(line)), { level: "trace", format: "json" }),
-  });
+  configure();
 });
 
 const base = { name: "ping", description: "Ping" };
@@ -629,5 +635,247 @@ describe("failures", () => {
     expect(cause.url).toBe("https://proxy.local/api/v10/interactions/100/[redacted]/callback");
     expect(cause.majorParameter).toBe("100/[redacted]");
     expect(logs.join()).not.toContain(TOKEN);
+  });
+});
+
+describe("execution handlers", () => {
+  type Handler = CommandExecutionHandler<TestModel>;
+  const failure = new Error("original failure");
+  const fail = (): never => {
+    throw failure;
+  };
+  const countReports = (): number => sent.filter(([, message]) => JSON.stringify(message).includes("Error ID")).length;
+
+  it("runs them around the middlewares and the command, in order", async () => {
+    const trace = (name: string): Handler => async (_execution, next) => {
+      calls.push(`${name} before`);
+      const outcome = await next();
+      calls.push(`${name} after`);
+      return outcome;
+    };
+    configure({ executionHandlers: [trace("a"), trace("b")] });
+    load(createCommand({
+      ...base,
+      defer: true,
+      use: [new Step("step", () => {
+        calls.push("middleware");
+        return { status: "next", value: 1 };
+      })],
+      run: () => void calls.push("run"),
+    }));
+    await handle("ping");
+    expect(calls).toEqual(["a before", "b before", "middleware", "run", "b after", "a after"]);
+    expect(sent.map(([operation]) => operation)).toEqual(["deferReply"]);
+    expect(logs.join()).toContain("command success");
+  });
+
+  it("describes the execution and its outcome", async () => {
+    const handler = vi.fn<Handler>((_execution, next) => next());
+    configure({ executionHandlers: [handler] });
+    const command = createCommand({ ...base, run: () => "done" });
+    load(command);
+    await handle("ping", { guildId: "9" });
+    const [execution] = handler.mock.calls[0]!;
+    expect(execution).toMatchObject({
+      app,
+      client,
+      command,
+      commandName: "ping",
+      type: "slash",
+      interactionId: "100",
+      userId: "7",
+      guildId: "9",
+      channelId: "5",
+      locale: "fr",
+      context: { extra: "from the adapter" },
+    });
+    const outcome = await handler.mock.results[0]!.value;
+    expect(outcome).toEqual({
+      kind: "completed",
+      exit: { status: "success", value: "done" },
+      startedAt: execution.startedAt,
+      endedAt: expect.any(Number),
+      durationMs: outcome.endedAt - outcome.startedAt,
+    });
+  });
+
+  it("gives the commands which could not run as failures", async () => {
+    const outcomes: unknown[] = [];
+    configure({
+      executionHandlers: [async (execution, next) => {
+        const outcome = await next();
+        outcomes.push([execution.commandName, !!execution.command, !!execution.context, outcome]);
+        return outcome;
+      }],
+    });
+    const run = vi.fn();
+    load(
+      createCommand({ ...base, options: { a: { type: "string", description: "d", required: true } }, run }),
+      createCommand({ ...base, name: "slow", defer: true, run }),
+    );
+    failing.deferReply = new Error("refused");
+    await handle("missing");
+    await handle("ping");
+    await handle("slow");
+    const exit = (code: string): object => ({ exit: { status: "failure", failure: { code } }, incidentId: expect.any(String) });
+    expect(outcomes).toMatchObject([
+      ["missing", false, false, exit("COMMAND_NOT_FOUND")],
+      ["ping", true, false, exit("COMMAND_OPTION_PARSING_FAILED")],
+      ["slow", true, true, exit("INTERACTION_OPERATION_FAILED")],
+    ]);
+    expect(run).not.toHaveBeenCalled();
+    // Discord may have accepted the defer.
+    expect(countReports()).toBe(2);
+  });
+
+  it("can skip the command, or replace its outcome", async () => {
+    const run = vi.fn(fail);
+    configure({ executionHandlers: [execution => execution.cancel()] });
+    load(createCommand({ ...base, run }));
+    await handle("ping");
+    expect(run).not.toHaveBeenCalled();
+    expect(logs.join()).toContain("command cancelled");
+
+    configure({
+      executionHandlers: [async (execution, next) => {
+        await next();
+        return execution.complete({ status: "success", value: true });
+      }],
+    });
+    load(createCommand({ ...base, run }));
+    await handle("ping");
+    expect(run).toHaveBeenCalledOnce();
+    expect(sent).toEqual([]);
+    expect(logs.join()).not.toContain("original failure");
+  });
+
+  it("keeps the same incident ID when a failure is replaced", async () => {
+    let reported: string | undefined;
+    configure({
+      executionHandlers: [async (execution, next) => {
+        const outcome = await next();
+        reported = outcome.kind === "completed" ? outcome.incidentId : undefined;
+        return execution.complete({ status: "failure", failure: "replaced" });
+      }],
+    });
+    load(createCommand({ ...base, run: fail }));
+    await handle("ping");
+    expect(reported).toBeTypeOf("string");
+    expect(JSON.stringify(sent)).toContain(reported);
+    expect(logs.join()).toContain(reported);
+  });
+
+  it.each<[string, Handler, string]>([
+    ["throws", async (_execution, next) => {
+      await next();
+      throw new Error("broken handler");
+    }, "broken handler"],
+    ["returns nothing", (async (_execution: unknown, next: () => unknown) => void await next()) as never, "must return an outcome"],
+    ["calls next twice", async (_execution, next) => {
+      await next();
+      return next();
+    }, "more than once"],
+  ])("reports a handler which %s, without hiding the failure of the command", async (_name, broken, message) => {
+    const outer = vi.fn<Handler>((_execution, next) => next());
+    configure({ executionHandlers: [outer, broken] });
+    const run = vi.fn(fail);
+    load(createCommand({ ...base, run }));
+    await handle("ping");
+    expect(run).toHaveBeenCalledOnce();
+    await expect(outer.mock.results[0]!.value).resolves.toMatchObject({ exit: { status: "defect" } });
+    expect(logs.join()).toContain(message);
+    expect(logs.join()).toContain("original failure");
+    expect(countReports()).toBe(1);
+  });
+
+  it("does not wait for a command which a handler gave up", async () => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    configure({
+      executionHandlers: [(_execution, next) => {
+        void next();
+        throw new Error("too slow");
+      }],
+    });
+    load(createCommand({
+      ...base,
+      run: async () => {
+        await promise;
+        throw failure;
+      },
+    }));
+    await handle("ping");
+    expect(countReports()).toBe(1);
+    expect(logs.join()).not.toContain("original failure");
+    resolve();
+    await vi.waitFor(() => expect(logs.join()).toContain("original failure"));
+  });
+
+  it("does not run around an autocomplete", async () => {
+    const handler = vi.fn<Handler>((_execution, next) => next());
+    configure({ executionHandlers: [handler] });
+    load(createCommand({
+      ...base,
+      options: { a: { type: "string", description: "d", autocomplete: true } },
+      autocomplete: { a: ctx => ctx.sendChoices(["b"]) },
+      run: () => {},
+    }));
+    await handle("ping", { type: "autocomplete", focused: { name: "a", value: "" } });
+    expect(sent).toHaveLength(1);
+    expect(handler).not.toHaveBeenCalled();
+  });
+});
+
+describe("error message", () => {
+  const fail = (): never => {
+    throw new Error("original failure");
+  };
+
+  it("receives the failure, its ID and the execution", async () => {
+    const errorMessage = vi.fn<CommandErrorMessage<TestModel>>(({ incidentId, locale }) => `${locale} ${incidentId}`);
+    configure({ errorMessage });
+    load(createCommand({ ...base, run: fail }));
+    await handle("ping");
+    const [infos] = errorMessage.mock.calls[0]!;
+    expect(infos).toMatchObject({ commandName: "ping", userId: "7", exit: { status: "defect", defect: { message: "original failure" } } });
+    expect(sent).toEqual([["reply", { content: `fr ${infos.incidentId}`, flags: MessageFlags.Ephemeral }]]);
+    expect(logs.join()).toContain(infos.incidentId);
+  });
+
+  it.each([
+    [undefined, MessageFlags.Ephemeral, undefined],
+    [0, 0, 0],
+    [MessageFlags.Ephemeral | MessageFlags.SuppressEmbeds, MessageFlags.Ephemeral | MessageFlags.SuppressEmbeds, MessageFlags.SuppressEmbeds],
+    ["Ephemeral", "Ephemeral", undefined],
+    [["Ephemeral", "SuppressEmbeds"], ["Ephemeral", "SuppressEmbeds"], ["SuppressEmbeds"]],
+  ])("sends the flags %j in a reply, but not the ephemeral one in an edit", async (flags, inReply, inEdit) => {
+    configure({ errorMessage: () => ({ content: "Oops", flags } as never) });
+    load(createCommand({ ...base, run: fail }), createCommand({ ...base, name: "slow", defer: true, run: fail }));
+    await handle("ping");
+    await handle("slow");
+    expect(sent).toEqual([
+      ["reply", { content: "Oops", flags: inReply }],
+      ["deferReply", {}],
+      ["editReply", { content: "Oops", ...(inEdit !== undefined && { flags: inEdit }) }],
+    ]);
+  });
+
+  it.each<[string, false | (() => false)]>([["the option", false], ["its result", () => false]])("is disabled by %s", async (_name, errorMessage) => {
+    configure({ errorMessage });
+    load(createCommand({ ...base, run: fail }));
+    await handle("ping");
+    expect(sent).toEqual([]);
+    expect(logs.join()).toContain("original failure");
+  });
+
+  it.each<[string, () => unknown, string]>([
+    ["throws", () => { throw new Error("broken message"); }, "broken message"],
+    ["returns nothing", () => undefined, "errorMessage must return"],
+  ])("falls back to the default one when it %s", async (_name, errorMessage, message) => {
+    configure({ errorMessage: errorMessage as never });
+    load(createCommand({ ...base, run: fail }));
+    await handle("ping");
+    expect(sent).toEqual([["reply", { content: expect.stringContaining("Error ID"), flags: MessageFlags.Ephemeral }]]);
+    expect(logs.join()).toContain(message);
+    expect(logs.join()).toContain("original failure");
   });
 });
